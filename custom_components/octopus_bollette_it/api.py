@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 import logging
 from typing import Any
 
@@ -98,10 +98,34 @@ fragment billTransaction on BillTransactionType {
 """
 
 BILL_PDF_QUERY = """
-query billPdf($accountNumber: String!, $billId: ID!) {
+query billPdf($accountNumber: String!, $billId: ID!, $billType: BillTypeEnum) {
   account(accountNumber: $accountNumber) {
-    bill(id: $billId) {
+    bill(id: $billId, billType: $billType) {
+      id
       temporaryUrl
+    }
+  }
+}
+"""
+
+# Fallback: the bills issued on a given day, with their PDF links.
+BILL_PDF_BY_DATE_QUERY = """
+query billPdfByDate($accountNumber: String!, $issued: Date!) {
+  account(accountNumber: $accountNumber) {
+    bills(
+      first: 20
+      issuedFromDate: $issued
+      issuedToDate: $issued
+      includeBillsWithoutPDF: true
+      includeHistoricStatements: true
+      includeInvoices: true
+    ) {
+      edges {
+        node {
+          id
+          temporaryUrl
+        }
+      }
     }
   }
 }
@@ -234,11 +258,43 @@ class OctopusBillsClient:
             after = page["endCursor"]
 
     async def async_get_bill_pdf_url(
-        self, account_number: str, bill_id: str
+        self,
+        account_number: str,
+        bill_id: str,
+        bill_type: str | None = None,
+        issued: date | None = None,
     ) -> str | None:
-        """Return a fresh temporary URL of a bill PDF, if available."""
+        """Return a fresh temporary URL of a bill PDF, if available.
+
+        The single bill lookup needs the bill type; when it still gives nothing,
+        the bills issued on the same day are listed and matched by id.
+        """
         body = await self._query(
-            BILL_PDF_QUERY, {"accountNumber": account_number, "billId": bill_id}
+            BILL_PDF_QUERY,
+            {
+                "accountNumber": account_number,
+                "billId": bill_id,
+                "billType": bill_type or None,
+            },
         )
         account = (body.get("data") or {}).get("account") or {}
-        return (account.get("bill") or {}).get("temporaryUrl")
+        if url := (account.get("bill") or {}).get("temporaryUrl"):
+            return url
+        if body.get("errors"):
+            _LOGGER.debug(
+                "PDF lookup of bill %s: %s",
+                bill_id,
+                [e.get("message") for e in body["errors"]][:3],
+            )
+        if issued is None:
+            return None
+        body = await self._query(
+            BILL_PDF_BY_DATE_QUERY,
+            {"accountNumber": account_number, "issued": issued.isoformat()},
+        )
+        conn = ((body.get("data") or {}).get("account") or {}).get("bills") or {}
+        for edge in conn.get("edges") or []:
+            node = (edge or {}).get("node") or {}
+            if str(node.get("id")) == str(bill_id) and node.get("temporaryUrl"):
+                return node["temporaryUrl"]
+        return None

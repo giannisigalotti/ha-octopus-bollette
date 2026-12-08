@@ -24,7 +24,7 @@ from homeassistant.util.unit_conversion import EnergyConverter, VolumeConverter
 
 from .api import OctopusApiError, OctopusAuthError, OctopusBillsClient
 from .const import DOMAIN, ELECTRICITY, UPDATE_INTERVAL
-from .models import SupplyData, parse_account
+from .models import Bill, SupplyData, parse_account
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -197,15 +197,21 @@ class OctopusBillsCoordinator(DataUpdateCoordinator[dict[str, AccountData]]):
         async_add_external_statistics(self.hass, consumption_meta, consumption)
         async_add_external_statistics(self.hass, cost_meta, cost)
 
-    def find_bill(self, bill: str) -> tuple[str, str] | None:
-        """Return (account number, bill id) for a bill number or id."""
+    def find_bill(self, bill: str) -> tuple[str, Bill] | None:
+        """Return (account number, bill) for a bill number or id."""
         wanted = bill.strip().upper()
         for account in (self.data or {}).values():
             for supply in account.supplies.values():
                 for item in supply.bills:
                     if wanted in (item.identifier.upper(), item.id.upper()):
-                        return account.number, item.id
+                        return account.number, item
         return None
+
+    async def async_get_pdf_url(self, account_number: str, bill: Bill) -> str | None:
+        """Return a fresh temporary PDF link of a bill."""
+        return await self.client.async_get_bill_pdf_url(
+            account_number, bill.id, bill.bill_type or None, bill.issued
+        )
 
     def diagnostics(self) -> dict[str, Any]:
         """Summary of the coordinator data, without personal data."""

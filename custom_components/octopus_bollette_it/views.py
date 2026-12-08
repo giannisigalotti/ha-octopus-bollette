@@ -58,9 +58,13 @@ class OctopusBillPdfView(HomeAssistantView):
         if found is None:
             return self.json_message("Unknown bill", HTTPStatus.NOT_FOUND)
         try:
-            url = await coordinator.client.async_get_bill_pdf_url(*found)
+            url = await coordinator.async_get_pdf_url(*found)
         except OctopusApiError as err:
             return self.json_message(
                 f"Octopus did not return the PDF: {err}", HTTPStatus.BAD_GATEWAY
+            )
+        if not url:
+            return self.json_message(
+                "Octopus has no PDF for this bill", HTTPStatus.NOT_FOUND
             )
         raise web.HTTPFound(url)

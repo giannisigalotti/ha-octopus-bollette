@@ -53,18 +53,22 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 translation_key="bill_not_found",
                 translation_placeholders={"bill": call.data[ATTR_BILL]},
             )
-        account_number, bill_id = found
+        account_number, bill = found
         try:
-            url = await coordinator.client.async_get_bill_pdf_url(
-                account_number, bill_id
-            )
+            url = await coordinator.async_get_pdf_url(account_number, bill)
         except OctopusApiError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="pdf_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
-        return {"account": account_number, "bill_id": bill_id, "url": url}
+        if not url:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="pdf_failed",
+                translation_placeholders={"error": "no PDF available"},
+            )
+        return {"account": account_number, "bill_id": bill.id, "url": url}
 
     hass.services.async_register(
         DOMAIN,
