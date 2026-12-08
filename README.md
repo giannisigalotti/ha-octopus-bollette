@@ -83,8 +83,44 @@ In *Impostazioni → Dashboard → Energia*:
 Così hai grafici mensili e annuali e il confronto con il periodo precedente. I
 dati sono mensili: nella vista giornaliera il mese compare il primo giorno.
 
+## Dashboard automatica
+
+L'integrazione include una *dashboard strategy* che costruisce da sola la
+dashboard per tutte le utenze configurate: niente da copiare e da adattare, i
+sensori e le statistiche si trovano da soli. Dopo l'installazione (e un riavvio
+di Home Assistant):
+
+1. *Impostazioni → Dashboard → Aggiungi dashboard → Nuova dashboard da zero*;
+2. apri la dashboard, *Modifica* (matita) → menu ⋮ → *Editor di configurazione*;
+3. sostituisci il contenuto con:
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+```
+
+Ogni utenza ha una scheda con, per luce e gas, ciò che è descritto sotto in
+«Dashboard d'esempio». Con più utenze compare anche una scheda *Riepilogo*.
+Le opzioni (tutte facoltative):
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+  title: Bollette              # titolo della dashboard
+  names:                       # nomi al posto dei numeri di account
+    A-1B2C3D4E: Casa
+    A-5F6A7B8C: Montagna
+  accounts:                    # mostra solo questi account
+    - A-1B2C3D4E
+  overview: false              # nasconde la scheda Riepilogo
+```
+
+La lingua segue quella di Home Assistant (italiano o inglese). Se la dashboard
+risulta vuota o dà errore dopo un aggiornamento, ricarica la pagina senza cache.
+
 ## Dashboard d'esempio
 
+Se preferisci una dashboard da personalizzare a mano,
 [`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml) è una dashboard
 pronta, solo con schede standard di Home Assistant. Per la luce e per il gas
 mostra:
@@ -151,6 +187,12 @@ them into monthly consumption and cost.
 - `octopus_bollette_it.get_bill_pdf` returns a temporary link to a bill PDF.
 - Re-billed months are counted once (the newest charge wins).
 - Gas is billed in standard cubic metres (Smc) and reported as m³.
+- A dashboard strategy that builds the whole dashboard by itself, one view per
+  account (plus a summary with several accounts). Create a dashboard, open the
+  raw configuration editor and use
+  `strategy: {type: custom:octopus-bollette}`; options `title`, `names`,
+  `accounts` and `overview` are described in the Italian section above. The
+  language follows Home Assistant's (Italian or English).
 - [`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml): a ready made
   dashboard (standard cards only) with the last bill and its PDF, the
   comparison with last year (also without the fixed fee), month by month

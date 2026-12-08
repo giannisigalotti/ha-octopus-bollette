@@ -18,7 +18,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import BILLS_IN_ATTRIBUTES, DOMAIN, ELECTRICITY
-from .coordinator import OctopusBillsConfigEntry, OctopusBillsCoordinator, month_label
+from .coordinator import (
+    OctopusBillsConfigEntry,
+    OctopusBillsCoordinator,
+    month_label,
+    statistic_id,
+)
 from .models import SupplyData
 from .views import signed_pdf_path
 
@@ -86,6 +91,14 @@ def _last_bill(supply: SupplyData) -> float | None:
 def _last_bill_attrs(supply: SupplyData) -> dict[str, Any]:
     bill = supply.last_bill
     attrs: dict[str, Any] = bill.as_attribute() if bill else {}
+    # Identify the supply and its statistics, so the dashboard strategy can
+    # build the cards without guessing entity ids.
+    attrs["conto"] = supply.account_number
+    attrs["fornitura"] = supply.commodity
+    for kind in ("consumption", "cost"):
+        stat = statistic_id(supply.account_number, supply.commodity, kind)
+        attrs[f"statistica_{kind}"] = stat
+        attrs[f"statistica_{kind}_anno_precedente"] = f"{stat}_previous_year"
     attrs["bollette"] = [b.as_attribute() for b in supply.bills[:BILLS_IN_ATTRIBUTES]]
     return attrs
 

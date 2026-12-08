@@ -1,5 +1,16 @@
 # Changelog
 
+## Non rilasciato
+
+- Dashboard strategy `custom:octopus-bollette`: costruisce da sola la dashboard
+  delle bollette, una scheda per utenza (più un riepilogo con più utenze), con
+  ultima bolletta e PDF, confronto con l'anno precedente, dettaglio mensile,
+  elenco delle bollette e grafici. Opzioni `title`, `names`, `accounts`,
+  `overview`; lingua italiana o inglese secondo Home Assistant.
+- L'integrazione dipende ora da `frontend` e serve il modulo JS della strategy.
+- Il sensore dell'ultima bolletta riporta `conto`, `fornitura` e gli id delle
+  statistiche.
+
 ## 0.2.0
 
 - Prezzo unitario senza quota fissa (ultimo mese, anno in corso e stesso periodo

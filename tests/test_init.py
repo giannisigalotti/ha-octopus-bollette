@@ -230,3 +230,29 @@ async def test_unload(
     await _setup(hass, mock_config_entry)
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
     assert mock_config_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_strategy_registered_and_supply_identified(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The dashboard strategy is loaded and the sensors identify their supply."""
+    await _setup(hass, mock_config_entry)
+
+    urls = hass.data["frontend_extra_module_url"].urls
+    assert any(
+        url.startswith("/octopus_bollette_it/octopus-bollette-strategy.js")
+        for url in urls
+    )
+
+    attrs = _state(hass, f"{ACCOUNT.lower()}_gas_last_bill").attributes
+    slug = ACCOUNT.lower().replace("-", "_")
+    assert attrs["conto"] == ACCOUNT
+    assert attrs["fornitura"] == "gas"
+    assert attrs["statistica_cost"] == f"octopus_bollette_it:{slug}_gas_cost"
+    assert (
+        attrs["statistica_consumption_anno_precedente"]
+        == f"octopus_bollette_it:{slug}_gas_consumption_previous_year"
+    )
