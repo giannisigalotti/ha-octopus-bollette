@@ -113,7 +113,51 @@ strategy:
   accounts:                    # mostra solo questi account
     - A-1B2C3D4E
   overview: false              # nasconde la scheda Riepilogo
+  hide:                        # blocchi da non mostrare (vedi sotto)
+    - details
+  order: [charts, bill]        # ordine dei blocchi (vedi sotto)
 ```
+
+#### Nascondere dei blocchi
+
+`hide` accetta una lista (o un solo nome) tra questi valori, e vale sia per la
+dashboard sia per la scheda singola:
+
+| Valore | Cosa nasconde |
+|---|---|
+| `bill` | ultima bolletta con il link al PDF |
+| `comparison` | tabella del confronto con l'anno precedente |
+| `details` | dettaglio mese per mese ed elenco delle bollette |
+| `charts` | entrambi i grafici (o solo `consumption_chart` / `cost_chart`) |
+| `period_selector` | il selettore del periodo in fondo alla pagina |
+| `electricity`, `gas` | un'intera fornitura |
+
+Il selettore del periodo sparisce da solo se non resta nessun grafico.
+
+#### Ordine dei blocchi
+
+`order` stabilisce in che ordine compaiono i blocchi. Elenca quelli che vuoi in
+testa, nell'ordine voluto; gli altri seguono in fondo, nell'ordine di sempre.
+I nomi sono `bill`, `comparison`, `details`, `consumption_chart` e `cost_chart`
+(`charts` vale per entrambi i grafici). Per esempio i grafici prima di tutto:
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+  order: [charts, bill]
+```
+
+Con un ordine personalizzato ogni fornitura è una sola colonna con i blocchi
+uno sotto l'altro, invece delle due colonne di testo e grafici. Nell'editor
+grafico si sceglie e si trascina. Vale per dashboard, scheda e sezione; `hide`
+resta valido.
+
+#### Editor grafico
+
+Per una dashboard intera non serve scrivere il YAML: apri la dashboard,
+*Modifica dashboard* e compare un modulo con titolo, scheda Riepilogo, conti da
+mostrare, nomi dei conti e blocchi da nascondere. Lo stesso modulo si vede
+quando crei una nuova dashboard con questa strategy.
 
 ### Come scheda di una dashboard che hai già
 
@@ -131,7 +175,27 @@ views:
 ```
 
 Con un solo account `account` si può omettere. Con più account e senza
-`account` la scheda mostra il riepilogo. Valgono anche `names` e `accounts`.
+`account` la scheda mostra il riepilogo. Valgono anche `names`, `accounts` e
+`hide`. Per le singole schede le opzioni si scrivono in YAML.
+
+### Come sezione di una pagina tua
+
+Se vuoi un solo blocco (per esempio la luce di un conto) dentro una pagina a
+*sezioni* che hai già, usa la strategy per sezione. Si configura anche
+dall'editor grafico della sezione:
+
+```yaml
+type: sections
+sections:
+  - strategy:
+      type: custom:octopus-bollette
+      account: A-1B2C3D4E      # facoltativo con un solo account
+      commodity: electricity   # electricity, gas; senza: luce e gas
+      hide: [details]          # stessi valori di sopra, tranne period_selector
+```
+
+Una sezione non ha il selettore del periodo, quindi i grafici mostrano sempre
+gli ultimi 12 mesi, a confronto con gli stessi mesi dell'anno prima.
 
 La lingua segue quella di Home Assistant (italiano o inglese). Se la dashboard
 risulta vuota o dà errore dopo un aggiornamento, ricarica la pagina senza cache.
@@ -209,11 +273,16 @@ them into monthly consumption and cost.
   account (plus a summary with several accounts). Create a dashboard, open the
   raw configuration editor and use
   `strategy: {type: custom:octopus-bollette}`; options `title`, `names`,
-  `accounts` and `overview` are described in the Italian section above. A
+  `accounts`, `overview`, `hide` (to leave out blocks such as the charts, the
+  details or a whole supply) and `order` (to reorder the blocks) are described
+  in the Italian section above. A
   per-view strategy (`views: [{title, icon, strategy: {type:
   custom:octopus-bollette, account: A-…}}]`) adds one account as a tab of a
-  dashboard you already have. The
-  language follows Home Assistant's (Italian or English).
+  dashboard you already have, and a section strategy (`sections: [{strategy:
+  {type: custom:octopus-bollette, account: A-…, commodity: gas}}]`) drops a
+  single supply block into a sections page, with charts on the last 12 months.
+  The dashboard and section strategies have a visual editor; the language
+  follows Home Assistant's (Italian or English).
 - [`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml): a ready made
   dashboard (standard cards only) with the last bill and its PDF, the
   comparison with last year (also without the fixed fee), month by month

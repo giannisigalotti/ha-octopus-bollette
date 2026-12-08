@@ -18,6 +18,20 @@
  *   accounts:                  # show only these accounts
  *     - A-1B2C3D4E
  *   overview: true|false       # "Summary" view (default: with 2+ accounts)
+ *   hide:                      # blocks to leave out of the account views
+ *     - bill                   #   last bill with PDF link
+ *     - comparison             #   year-on-year table
+ *     - details                #   month by month and list of bills
+ *     - charts                 #   both charts (or consumption_chart / cost_chart)
+ *     - period_selector        #   the period picker in the footer
+ *     - gas                    #   a whole supply (electricity / gas)
+ *   order:                     # order of the blocks (the rest follows)
+ *     - charts                 #   bill, comparison, details, charts,
+ *     - bill                   #   consumption_chart, cost_chart
+ *
+ * The dashboard and section strategies also have a visual editor and are
+ * listed in Home Assistant's pickers ("Add dashboard", "Create section >
+ * Automatic section"); the view strategy is configured in YAML only.
  */
 
 const DOMAIN = "octopus_bollette_it";
@@ -58,6 +72,7 @@ const STRINGS = {
     consumptionChart: "Consumi",
     costChart: "Spesa (€)",
     selected: "Periodo selezionato",
+    thisYear: "Ultimi 12 mesi",
     previousYear: "Stesso mese, anno prima",
     yearCost: "Spesa anno in corso",
     yearChange: "Variazione su anno precedente",
@@ -75,6 +90,35 @@ const STRINGS = {
     ],
     noAccounts:
       "Nessun conto Octopus trovato. Aggiungi l'integrazione \"Octopus Energy Italia Bollette\" in Impostazioni → Dispositivi e servizi.",
+    chooseAccount:
+      "Scegli il conto da mostrare nelle opzioni della sezione.",
+    editor: {
+      title: "Titolo della dashboard",
+      overview: "Scheda Riepilogo",
+      overviewAuto: "Automatica (solo con più conti)",
+      overviewYes: "Sempre",
+      overviewNo: "Mai",
+      accounts: "Conti da mostrare (vuoto = tutti)",
+      hide: "Blocchi da nascondere",
+      order: "Ordine dei blocchi",
+      orderHelp:
+        "Scegli i blocchi nell'ordine in cui li vuoi e trascinali per spostarli. Quelli non scelti seguono in fondo.",
+      account: "Conto",
+      commodity: "Fornitura",
+      commodityAll: "Luce e gas",
+      nameOf: "Nome per",
+    },
+    hideOptions: {
+      bill: "Ultima bolletta e PDF",
+      comparison: "Confronto con l'anno prima",
+      details: "Mese per mese e elenco bollette",
+      charts: "Tutti i grafici",
+      consumption_chart: "Solo grafico dei consumi",
+      cost_chart: "Solo grafico della spesa",
+      period_selector: "Selettore del periodo",
+      electricity: "Fornitura luce",
+      gas: "Fornitura gas",
+    },
   },
   en: {
     dec: ".",
@@ -109,6 +153,7 @@ const STRINGS = {
     consumptionChart: "Consumption",
     costChart: "Cost (€)",
     selected: "Selected period",
+    thisYear: "Last 12 months",
     previousYear: "Same month, year before",
     yearCost: "Cost this year",
     yearChange: "Change vs previous year",
@@ -126,6 +171,34 @@ const STRINGS = {
     ],
     noAccounts:
       "No Octopus account found. Add the \"Octopus Energy Italia Bollette\" integration in Settings → Devices & services.",
+    chooseAccount: "Choose the account to show in the section options.",
+    editor: {
+      title: "Dashboard title",
+      overview: "Summary view",
+      overviewAuto: "Automatic (only with several accounts)",
+      overviewYes: "Always",
+      overviewNo: "Never",
+      accounts: "Accounts to show (empty = all)",
+      hide: "Blocks to hide",
+      order: "Order of the blocks",
+      orderHelp:
+        "Pick the blocks in the order you want and drag them to move. The ones not picked follow at the end.",
+      account: "Account",
+      commodity: "Supply",
+      commodityAll: "Electricity and gas",
+      nameOf: "Name for",
+    },
+    hideOptions: {
+      bill: "Latest bill and PDF",
+      comparison: "Comparison with last year",
+      details: "Month by month and list of bills",
+      charts: "All charts",
+      consumption_chart: "Consumption chart only",
+      cost_chart: "Cost chart only",
+      period_selector: "Period selector",
+      electricity: "Electricity supply",
+      gas: "Gas supply",
+    },
   },
 };
 
@@ -268,13 +341,26 @@ function discoverSupplies(hass) {
   return supplies;
 }
 
+/**
+ * Blocks that `hide` can switch off (config option, a list or a single name):
+ *   bill, comparison, details, charts, consumption_chart, cost_chart,
+ *   period_selector, electricity, gas
+ */
+function hiddenSet(config) {
+  const raw = (config || {}).hide;
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return new Set(list.map((h) => String(h).trim().toLowerCase()));
+}
+
 function groupByAccount(supplies, config) {
+  const hide = hiddenSet(config);
   const wanted = Array.isArray(config.accounts)
     ? config.accounts.map((a) => String(a).toUpperCase())
     : null;
   const accounts = {};
   for (const s of supplies) {
     if (wanted && !wanted.includes(s.account.toUpperCase())) continue;
+    if (hide.has(s.commodity)) continue;
     (accounts[s.account] ||= []).push(s);
   }
   for (const group of Object.values(accounts))
@@ -286,51 +372,96 @@ function groupByAccount(supplies, config) {
 
 const icons = { electricity: "mdi:flash", gas: "mdi:fire" };
 
-function supplySections(L, s) {
-  const name = L[s.commodity];
-  return [
-    {
-      type: "grid",
-      cards: [
-        { type: "heading", heading: name, icon: icons[s.commodity] },
-        { type: "markdown", content: billTemplate(L, s.billId) },
-        { type: "markdown", content: comparisonTemplate(L, s.costId, s.unit) },
-        {
-          type: "markdown",
-          content: detailsTemplate(L, s.costId, s.billId, s.unit),
-        },
-      ],
-    },
-    {
-      type: "grid",
-      cards: [
-        {
-          type: "heading",
-          heading: `${name}: ${L.trend}`,
-          icon: "mdi:chart-bar",
-          heading_style: "subtitle",
-        },
-        chart(L, `${L.consumptionChart} (${s.unit})`, s.unit, [
-          s.consumptionStat,
-        ]),
-        chart(L, L.costChart, "€", [s.costStat]),
-      ],
-    },
-  ];
+const DEFAULT_ORDER = [
+  "bill",
+  "comparison",
+  "details",
+  "consumption_chart",
+  "cost_chart",
+];
+
+// `order` lists blocks in the wanted order ("charts" = both charts); the ones
+// not listed follow in the default order. Unknown names are ignored.
+function blockOrder(order) {
+  const wanted = (Array.isArray(order) ? order : order ? [order] : [])
+    .map((o) => String(o).trim().toLowerCase())
+    .flatMap((o) => (o === "charts" ? ["consumption_chart", "cost_chart"] : [o]))
+    .filter((o) => DEFAULT_ORDER.includes(o));
+  return [...new Set([...wanted, ...DEFAULT_ORDER])];
 }
 
-function chart(L, title, unit, [stat]) {
+function supplySections(L, s, hide = new Set(), fixedYear = false, order) {
+  const name = L[s.commodity];
+  const markdown = (content) => ({ type: "markdown", content });
+  const blocks = {
+    bill: () => markdown(billTemplate(L, s.billId)),
+    comparison: () => markdown(comparisonTemplate(L, s.costId, s.unit)),
+    details: () => markdown(detailsTemplate(L, s.costId, s.billId, s.unit)),
+    consumption_chart: () =>
+      chart(
+        L,
+        `${L.consumptionChart} (${s.unit})`,
+        s.unit,
+        [s.consumptionStat],
+        fixedYear,
+      ),
+    cost_chart: () => chart(L, L.costChart, "€", [s.costStat], fixedYear),
+  };
+  const shown = (key) =>
+    !hide.has(key) && !(key.endsWith("_chart") && hide.has("charts"));
+  const heading = { type: "heading", heading: name, icon: icons[s.commodity] };
+
+  // Custom order: one flat block per supply, in the order asked for.
+  if (order !== undefined && blockOrder(order).join() !== DEFAULT_ORDER.join()) {
+    const cards = blockOrder(order)
+      .filter(shown)
+      .map((key) => blocks[key]());
+    return cards.length ? [{ type: "grid", cards: [heading, ...cards] }] : [];
+  }
+
+  const textCards = DEFAULT_ORDER.slice(0, 3)
+    .filter(shown)
+    .map((key) => blocks[key]());
+  const charts = DEFAULT_ORDER.slice(3)
+    .filter(shown)
+    .map((key) => blocks[key]());
+
+  const sections = [];
+  if (textCards.length)
+    sections.push({ type: "grid", cards: [heading, ...textCards] });
+  if (charts.length)
+    sections.push({
+      type: "grid",
+      cards: [
+        textCards.length
+          ? {
+              type: "heading",
+              heading: `${name}: ${L.trend}`,
+              icon: "mdi:chart-bar",
+              heading_style: "subtitle",
+            }
+          : heading,
+        ...charts,
+      ],
+    });
+  return sections;
+}
+
+// With `fixedYear` the chart shows the last 12 months and ignores the period
+// selector (a section has no footer to host one).
+function chart(L, title, unit, [stat], fixedYear = false) {
   return {
     type: "statistics-graph",
     title,
     chart_type: "bar",
     period: "month",
     stat_types: ["change"],
-    energy_date_selection: true,
-    collection_key: COLLECTION_KEY,
+    ...(fixedYear
+      ? { days_to_show: 365 }
+      : { energy_date_selection: true, collection_key: COLLECTION_KEY }),
     unit,
     entities: [
-      { entity: stat, name: L.selected },
+      { entity: stat, name: fixedYear ? L.thisYear : L.selected },
       { entity: `${stat}_previous_year`, name: L.previousYear },
     ],
   };
@@ -338,14 +469,24 @@ function chart(L, title, unit, [stat]) {
 
 function accountView(L, account, supplies, config) {
   const friendly = (config.names || {})[account];
-  return {
+  const hide = hiddenSet(config);
+  const sections = supplies.flatMap((s) =>
+    supplySections(L, s, hide, false, config.order),
+  );
+  const hasCharts = sections.some((sec) =>
+    sec.cards.some((c) => c.type === "statistics-graph"),
+  );
+  const view = {
     title: friendly || account,
     path: `bollette-${account.toLowerCase()}`,
     type: "sections",
     max_columns: 2,
     icon: "mdi:receipt-text",
-    sections: supplies.flatMap((s) => supplySections(L, s)),
-    footer: {
+    sections,
+  };
+  // The period picker only drives the charts: without them it is useless.
+  if (hasCharts && !hide.has("period_selector"))
+    view.footer = {
       card: {
         type: "energy-date-selection",
         collection_key: COLLECTION_KEY,
@@ -353,8 +494,8 @@ function accountView(L, account, supplies, config) {
         opening_direction: "right",
         vertical_opening_direction: "up",
       },
-    },
-  };
+    };
+  return view;
 }
 
 function overviewView(L, accounts, config) {
@@ -470,6 +611,273 @@ class OctopusBolletteViewStrategy extends HTMLElement {
   }
 }
 
+/**
+ * Section strategy: one supply block to drop into a "sections" view.
+ *
+ *   sections:
+ *     - strategy:
+ *         type: custom:octopus-bollette
+ *         account: A-1B2C3D4E    # optional with a single account
+ *         commodity: electricity # electricity | gas; default: both
+ *         hide: [details]        # same values as the other strategies
+ *
+ * A section has no footer, so charts show the last 12 months.
+ */
+class OctopusBolletteSectionStrategy extends HTMLElement {
+  static async generate(config, hass) {
+    const cfg = config || {};
+    const L = STRINGS[(hass.language || "en").startsWith("it") ? "it" : "en"];
+    const hide = hiddenSet(cfg);
+    const accounts = groupByAccount(discoverSupplies(hass), cfg);
+    const wanted = cfg.account && String(cfg.account).toUpperCase();
+    const found = wanted
+      ? accounts.find(([a]) => a.toUpperCase() === wanted)
+      : accounts.length === 1
+        ? accounts[0]
+        : undefined;
+    const note = (content) => ({
+      type: "grid",
+      cards: [{ type: "markdown", content }],
+    });
+    if (!found) return note(accounts.length ? L.chooseAccount : L.noAccounts);
+
+    const supplies = found[1].filter(
+      (s) => !cfg.commodity || cfg.commodity === "all" || s.commodity === cfg.commodity,
+    );
+    const cards = supplies
+      .flatMap((s) => supplySections(L, s, hide, true, cfg.order))
+      .flatMap((section) => section.cards);
+    return cards.length ? { type: "grid", cards } : note(L.noData);
+  }
+
+  static async getConfigElement() {
+    return document.createElement("octopus-bollette-section-editor");
+  }
+
+  // Used by Home Assistant for the preview in the section picker.
+  static async getStubConfig(hass) {
+    const [first] = groupByAccount(discoverSupplies(hass), {});
+    return {
+      type: "custom:octopus-bollette",
+      ...(first ? { account: first[0] } : {}),
+    };
+  }
+}
+
+// --- Visual editors -----------------------------------------------------------
+// Home Assistant asks a strategy for `getConfigElement()` and then drives the
+// returned element with setConfig(), `hass` and "config-changed" events.
+// The pure helpers below build the form and map it to/from the strategy config.
+
+const HIDE_VALUES = {
+  dashboard: [
+    "bill", "comparison", "details", "charts", "consumption_chart",
+    "cost_chart", "period_selector", "electricity", "gas",
+  ],
+  section: [
+    "bill", "comparison", "details", "charts", "consumption_chart",
+    "cost_chart",
+  ],
+};
+
+const isEmpty = (v) =>
+  v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+
+function editorSchema(kind, L, accounts) {
+  const select = (name, options, multiple = false, reorder = false) => ({
+    name,
+    selector: {
+      select: {
+        options,
+        multiple,
+        reorder,
+        mode: multiple ? "list" : "dropdown",
+      },
+    },
+  });
+  const accountOptions = accounts.map((a) => ({ value: a, label: a }));
+  const order = select(
+    "order",
+    DEFAULT_ORDER.map((v) => ({ value: v, label: L.hideOptions[v] })),
+    true,
+    true,
+  );
+  const hide = select(
+    "hide",
+    HIDE_VALUES[kind].map((v) => ({ value: v, label: L.hideOptions[v] })),
+    true,
+  );
+
+  if (kind === "section")
+    return [
+      select("account", accountOptions),
+      select("commodity", [
+        { value: "all", label: L.editor.commodityAll },
+        { value: "electricity", label: L.electricity },
+        { value: "gas", label: L.gas },
+      ]),
+      hide,
+      order,
+    ];
+
+  return [
+    { name: "title", selector: { text: {} } },
+    select("overview", [
+      { value: "auto", label: L.editor.overviewAuto },
+      { value: "yes", label: L.editor.overviewYes },
+      { value: "no", label: L.editor.overviewNo },
+    ]),
+    select("accounts", accountOptions, true),
+    hide,
+    order,
+    ...accounts.map((a) => ({ name: `name_${a}`, selector: { text: {} } })),
+  ];
+}
+
+function editorData(kind, config, accounts) {
+  const c = config || {};
+  if (kind === "section")
+    return {
+      account: c.account || (accounts.length === 1 ? accounts[0] : undefined),
+      commodity: c.commodity || "all",
+      hide: c.hide ? [].concat(c.hide) : [],
+      order: c.order ? [].concat(c.order) : [],
+    };
+  const data = {
+    title: c.title,
+    overview: c.overview === undefined ? "auto" : c.overview ? "yes" : "no",
+    accounts: c.accounts || [],
+    hide: c.hide ? [].concat(c.hide) : [],
+    order: c.order ? [].concat(c.order) : [],
+  };
+  for (const a of accounts) data[`name_${a}`] = (c.names || {})[a];
+  return data;
+}
+
+function editorConfig(kind, base, data) {
+  const out = { ...base };
+  const set = (key, value) => {
+    if (isEmpty(value)) delete out[key];
+    else out[key] = value;
+  };
+  set("hide", data.hide);
+  set("order", data.order);
+  if (kind === "section") {
+    set("account", data.account);
+    set("commodity", data.commodity === "all" ? undefined : data.commodity);
+    return out;
+  }
+  set("title", data.title);
+  set("accounts", data.accounts);
+  if (data.overview === "yes") out.overview = true;
+  else if (data.overview === "no") out.overview = false;
+  else delete out.overview;
+  const names = {};
+  for (const [key, value] of Object.entries(data))
+    if (key.startsWith("name_") && !isEmpty(value)) names[key.slice(5)] = value;
+  set("names", Object.keys(names).length ? names : undefined);
+  return out;
+}
+
+function makeEditor(kind) {
+  return class extends HTMLElement {
+    setConfig(config) {
+      this._config = config || {};
+      this._render();
+    }
+
+    set hass(hass) {
+      this._hass = hass;
+      this._render();
+    }
+
+    get hass() {
+      return this._hass;
+    }
+
+    _render() {
+      if (!this._hass || !this._config) return;
+      const L = STRINGS[(this._hass.language || "en").startsWith("it") ? "it" : "en"];
+      const accounts = groupByAccount(discoverSupplies(this._hass), {}).map(
+        ([a]) => a,
+      );
+      if (!this._form) {
+        this._form = document.createElement("ha-form");
+        this._form.addEventListener("value-changed", (ev) => {
+          ev.stopPropagation();
+          this._config = editorConfig(kind, this._config, ev.detail.value);
+          this.dispatchEvent(
+            new CustomEvent("config-changed", {
+              detail: { config: this._config },
+              bubbles: true,
+              composed: true,
+            }),
+          );
+        });
+        this.appendChild(this._form);
+      }
+      // Rebuild the schema only when it can change: `hass` updates all the time.
+      const key = `${this._hass.language}|${accounts.join(",")}`;
+      if (key !== this._schemaKey) {
+        this._schemaKey = key;
+        this._form.schema = editorSchema(kind, L, accounts);
+        this._form.computeHelper = (field) =>
+          field.name === "order" ? L.editor.orderHelp : undefined;
+        this._form.computeLabel = (field) =>
+          field.name.startsWith("name_")
+            ? `${L.editor.nameOf} ${field.name.slice(5)}`
+            : L.editor[field.name];
+      }
+      this._form.hass = this._hass;
+      this._form.data = editorData(kind, this._config, accounts);
+    }
+  };
+}
+
+const OctopusBolletteDashboardEditor = makeEditor("dashboard");
+const OctopusBolletteSectionEditor = makeEditor("section");
+
+OctopusBolletteDashboardStrategy.getConfigElement = async () =>
+  document.createElement("octopus-bollette-dashboard-editor");
+
+// Listing in the pickers of Home Assistant ("Add dashboard", "Create section
+// > Automatic section"). There is no picker for view strategies.
+if (typeof window !== "undefined") {
+  const lang = (document.documentElement.lang || navigator.language || "en")
+    .toLowerCase()
+    .startsWith("it")
+    ? "it"
+    : "en";
+  const info = {
+    it: {
+      name: "Octopus Bollette",
+      dashboard:
+        "Bollette, confronto con l'anno prima e grafici di tutti i tuoi conti Octopus Energy Italia.",
+      section: "Luce e/o gas di un conto Octopus Energy Italia, in un blocco.",
+    },
+    en: {
+      name: "Octopus Bollette",
+      dashboard:
+        "Bills, year-on-year comparison and charts for all your Octopus Energy Italia accounts.",
+      section: "Electricity and/or gas of one Octopus Energy Italia account, as a block.",
+    },
+  }[lang];
+  window.customStrategies = window.customStrategies || [];
+  for (const strategyType of ["dashboard", "section"]) {
+    if (
+      !window.customStrategies.some(
+        (c) => c.type === "octopus-bollette" && c.strategyType === strategyType,
+      )
+    )
+      window.customStrategies.push({
+        type: "octopus-bollette",
+        strategyType,
+        name: info.name,
+        description: info[strategyType],
+      });
+  }
+}
+
 customElements.define(
   "ll-strategy-dashboard-octopus-bollette",
   OctopusBolletteDashboardStrategy,
@@ -478,5 +886,24 @@ customElements.define(
   "ll-strategy-view-octopus-bollette",
   OctopusBolletteViewStrategy,
 );
+customElements.define(
+  "ll-strategy-section-octopus-bollette",
+  OctopusBolletteSectionStrategy,
+);
+customElements.define(
+  "octopus-bollette-dashboard-editor",
+  OctopusBolletteDashboardEditor,
+);
+customElements.define(
+  "octopus-bollette-section-editor",
+  OctopusBolletteSectionEditor,
+);
 
-export { OctopusBolletteDashboardStrategy, OctopusBolletteViewStrategy };
+export {
+  OctopusBolletteDashboardStrategy,
+  OctopusBolletteViewStrategy,
+  OctopusBolletteSectionStrategy,
+  editorSchema,
+  editorData,
+  editorConfig,
+};

@@ -1,12 +1,22 @@
 # Changelog
 
-## Non rilasciato
+## 0.3.0
 
 - Dashboard strategy `custom:octopus-bollette`: costruisce da sola la dashboard
   delle bollette, una scheda per utenza (più un riepilogo con più utenze), con
   ultima bolletta e PDF, confronto con l'anno precedente, dettaglio mensile,
   elenco delle bollette e grafici. Opzioni `title`, `names`, `accounts`,
   `overview`; lingua italiana o inglese secondo Home Assistant.
+- Opzione `hide` per nascondere dei blocchi: ultima bolletta, confronto,
+  dettaglio, grafici (insieme o uno solo), selettore del periodo, oppure
+  un'intera fornitura (luce o gas).
+- Opzione `order` per scegliere l'ordine dei blocchi (per esempio i grafici
+  prima della bolletta). Nell'editor grafico si scelgono e si trascinano.
+- Editor grafico per la dashboard strategy (titolo, Riepilogo, conti, nomi,
+  blocchi da nascondere).
+- Strategy per sezione: un blocco con luce e/o gas di un conto da mettere in una
+  pagina a sezioni già esistente, con editor grafico. I grafici mostrano gli
+  ultimi 12 mesi, senza selettore del periodo.
 - La stessa strategy funziona anche come singola scheda di una dashboard
   esistente (`views: - strategy: {type: custom:octopus-bollette, account: …}`).
 - L'integrazione dipende ora da `frontend` e serve il modulo JS della strategy.
