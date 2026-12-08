@@ -1,0 +1,87 @@
+# Dashboard d'esempio per una fornitura (luce) dell'integrazione
+# Octopus Energy Italia Bollette.
+#
+# Sostituisci:
+#   a_xxxxxxxx  -> il numero di account in minuscolo, con "_" al posto di "-"
+#                  (es. A-1B2C3D4E -> a_1b2c3d4e)
+#   electricity -> gas per la fornitura del gas
+# Gli entity_id dei sensori dipendono dal nome del dispositivo: controllali in
+# Impostazioni > Dispositivi e servizi > Octopus Energy Italia Bollette.
+#
+# Uso: Impostazioni > Dashboard > Aggiungi dashboard > Nuova dashboard da zero,
+# poi menu ⋮ > Modifica > menu ⋮ > Editor di configurazione, e incolla.
+
+title: Bollette Octopus
+views:
+  - title: Luce
+    path: luce
+    icon: mdi:flash
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Ultima bolletta
+            icon: mdi:receipt-text
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_ultima_bolletta
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_consumo_ultimo_mese
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_costo_ultimo_mese
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_prezzo_medio_unitario
+      - type: grid
+        cards:
+          - type: heading
+            heading: Anno in corso e anno precedente
+            icon: mdi:calendar-compare
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_spesa_anno_in_corso
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_spesa_stesso_periodo_anno_precedente
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_variazione_spesa_su_anno_precedente
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_consumo_anno_in_corso
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_consumo_stesso_periodo_anno_precedente
+          - type: tile
+            entity: sensor.octopus_a_xxxxxxxx_luce_variazione_consumo_su_anno_precedente
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: Consumi e costi mensili
+            icon: mdi:chart-bar
+          - type: statistics-graph
+            title: Consumo mensile (kWh)
+            chart_type: bar
+            period: month
+            days_to_show: 730
+            stat_types: [change]
+            entities:
+              - octopus_bollette_it:a_xxxxxxxx_electricity_consumption
+          - type: statistics-graph
+            title: Costo mensile (€)
+            chart_type: bar
+            period: month
+            days_to_show: 730
+            stat_types: [change]
+            entities:
+              - octopus_bollette_it:a_xxxxxxxx_electricity_cost
+      - type: grid
+        column_span: 3
+        cards:
+          - type: heading
+            heading: Bollette
+            icon: mdi:file-document-multiple
+          - type: markdown
+            content: >-
+              {% set b = state_attr('sensor.octopus_a_xxxxxxxx_luce_ultima_bolletta', 'bollette') or [] %}
+              | Numero | Emessa | Periodo | Consumo | Importo |
+              |---|---|---|---:|---:|
+              {% for x in b -%}
+              | {{ x.numero }} | {{ x.emessa }} | {{ x.dal }} → {{ x.al }} | {{ x.consumo }} {{ x.unita }} | {{ '%.2f' | format(x.importo) }} € |
+              {% endfor %}

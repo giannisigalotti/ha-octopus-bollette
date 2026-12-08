@@ -1,0 +1,122 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Accesso Octopus Energy Italia",
+        "description": "Inserisci e-mail e password del tuo account Octopus Energy Italia. Aggiungi di nuovo l'integrazione per ogni altro account.",
+        "data": {
+          "email": "E-mail",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "L'e-mail usata per accedere a octopusenergy.it.",
+          "password": "Salvata in Home Assistant per leggere le bollette."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Accesso Octopus scaduto",
+        "description": "La password di {email} è stata rifiutata. Inserisci quella attuale.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "La password attuale di Octopus Energy Italia."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-mail o password non accettate.",
+      "cannot_connect": "Impossibile raggiungere l'API di Octopus Energy Italia.",
+      "no_accounts": "Nessun account collegato a questo accesso.",
+      "unknown": "Errore imprevisto, vedi il log."
+    },
+    "abort": {
+      "already_configured": "Questo accesso è già configurato.",
+      "reauth_successful": "Password aggiornata."
+    }
+  },
+  "device": {
+    "electricity": {
+      "name": "Octopus {account} luce"
+    },
+    "gas": {
+      "name": "Octopus {account} gas"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_bill": {
+        "name": "Ultima bolletta"
+      },
+      "last_month_consumption": {
+        "name": "Consumo ultimo mese"
+      },
+      "last_month_cost": {
+        "name": "Costo ultimo mese"
+      },
+      "unit_price": {
+        "name": "Prezzo medio unitario"
+      },
+      "year_cost": {
+        "name": "Spesa anno in corso"
+      },
+      "previous_year_cost": {
+        "name": "Spesa stesso periodo anno precedente"
+      },
+      "year_cost_change": {
+        "name": "Variazione spesa su anno precedente"
+      },
+      "year_consumption": {
+        "name": "Consumo anno in corso"
+      },
+      "previous_year_consumption": {
+        "name": "Consumo stesso periodo anno precedente"
+      },
+      "year_consumption_change": {
+        "name": "Variazione consumo su anno precedente"
+      },
+      "last_12_months_cost": {
+        "name": "Spesa ultimi 12 mesi"
+      },
+      "last_12_months_consumption": {
+        "name": "Consumo ultimi 12 mesi"
+      },
+      "bills_count": {
+        "name": "Numero bollette"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Octopus Energy Italia ha rifiutato le credenziali."
+    },
+    "update_failed": {
+      "message": "Errore nella lettura delle bollette: {error}"
+    },
+    "entry_not_loaded": {
+      "message": "La voce Octopus selezionata non è attiva."
+    },
+    "bill_not_found": {
+      "message": "Bolletta {bill} non trovata."
+    },
+    "pdf_failed": {
+      "message": "Impossibile ottenere il PDF: {error}"
+    }
+  },
+  "services": {
+    "get_bill_pdf": {
+      "name": "Ottieni PDF bolletta",
+      "description": "Restituisce un link temporaneo al PDF di una bolletta.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Accesso Octopus",
+          "description": "La voce a cui appartiene la bolletta."
+        },
+        "bill": {
+          "name": "Bolletta",
+          "description": "Numero della bolletta, come negli attributi dei sensori."
+        }
+      }
+    }
+  }
+}

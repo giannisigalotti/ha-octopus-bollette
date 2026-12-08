@@ -1,0 +1,13 @@
+{
+  "domain": "octopus_bollette_it",
+  "name": "Octopus Energy Italia Bollette",
+  "codeowners": ["@giannisigalotti"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/giannisigalotti/ha-octopus-bollette",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/giannisigalotti/ha-octopus-bollette/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

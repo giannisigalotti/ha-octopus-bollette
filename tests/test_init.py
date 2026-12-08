@@ -1,0 +1,165 @@
+"""Tests of setup, sensors, statistics and the PDF service."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from unittest.mock import AsyncMock
+
+from homeassistant.components.recorder import Recorder
+from homeassistant.components.recorder.statistics import statistics_during_period
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.components.recorder.common import (
+    async_wait_recording_done,
+)
+
+from custom_components.octopus_bollette_it.api import OctopusAuthError
+from custom_components.octopus_bollette_it.const import DOMAIN
+
+from .conftest import ACCOUNT
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+def _state(hass: HomeAssistant, unique_id: str):
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, unique_id)
+    assert entity_id, unique_id
+    return hass.states.get(entity_id)
+
+
+async def test_sensors(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Every supply gets its sensors with the expected values."""
+    await _setup(hass, mock_config_entry)
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    slug = ACCOUNT.lower()
+
+    last_bill = _state(hass, f"{slug}_gas_last_bill")
+    assert float(last_bill.state) == 110.0
+    assert last_bill.attributes["numero"] == "KG-26-TEST0001-022"
+    assert last_bill.attributes["unit_of_measurement"] == "EUR"
+    assert len(last_bill.attributes["bollette"]) == 22
+
+    assert float(_state(hass, f"{slug}_gas_year_cost").state) == 1010.0
+    assert float(_state(hass, f"{slug}_gas_previous_year_cost").state) == 1200.0
+    assert float(_state(hass, f"{slug}_gas_year_cost_change").state) == -15.8
+    consumption = _state(hass, f"{slug}_gas_last_month_consumption")
+    assert float(consumption.state) == 80
+    assert consumption.attributes["unit_of_measurement"] == "m³"
+    price = _state(hass, f"{slug}_electricity_unit_price")
+    assert float(price.state) == 0.3
+    assert price.attributes["unit_of_measurement"] == "EUR/kWh"
+    assert float(_state(hass, f"{slug}_electricity_last_12_months_cost").state) == 1080
+
+
+async def test_statistics(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Monthly consumption and cost are imported as external statistics."""
+    await _setup(hass, mock_config_entry)
+    await async_wait_recording_done(hass)
+
+    gas_id = f"{DOMAIN}:{ACCOUNT.lower().replace('-', '_')}_gas_consumption"
+    cost_id = f"{DOMAIN}:{ACCOUNT.lower().replace('-', '_')}_gas_cost"
+    stats = await recorder_mock.async_add_executor_job(
+        statistics_during_period,
+        hass,
+        datetime(2024, 1, 1, tzinfo=dt_util.UTC),
+        None,
+        {gas_id, cost_id},
+        "month",
+        None,
+        {"change", "sum"},
+    )
+    assert len(stats[gas_id]) == 22
+    assert stats[gas_id][0]["change"] == 100
+    assert stats[gas_id][-2]["change"] == 90  # re-billed September
+    assert stats[gas_id][-1]["sum"] == 2010  # 12 x 100 + 8 x 80 + 90 + 80
+    assert stats[cost_id][-1]["sum"] == 2450.0
+
+    # A second refresh rewrites the same rows instead of adding to them.
+    await mock_config_entry.runtime_data.async_refresh()
+    await async_wait_recording_done(hass)
+    stats = await recorder_mock.async_add_executor_job(
+        statistics_during_period,
+        hass,
+        datetime(2024, 1, 1, tzinfo=dt_util.UTC),
+        None,
+        {gas_id},
+        "month",
+        None,
+        {"sum"},
+    )
+    assert stats[gas_id][-1]["sum"] == 2010
+
+
+async def test_get_bill_pdf(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The service returns a fresh PDF link for a bill number."""
+    await _setup(hass, mock_config_entry)
+    response = await hass.services.async_call(
+        DOMAIN,
+        "get_bill_pdf",
+        {"config_entry_id": mock_config_entry.entry_id, "bill": "kg-26-test0001-022"},
+        blocking=True,
+        return_response=True,
+    )
+    assert response["url"] == "https://example.com/bill.pdf"
+    assert response["account"] == ACCOUNT
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            "get_bill_pdf",
+            {"config_entry_id": mock_config_entry.entry_id, "bill": "NOPE"},
+            blocking=True,
+            return_response=True,
+        )
+
+
+async def test_auth_failure_starts_reauth(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Refused credentials put the entry in error and ask for a new password."""
+    mock_client.async_get_accounts.side_effect = OctopusAuthError
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    flows = hass.config_entries.flow.async_progress()
+    assert any(f["context"]["source"] == SOURCE_REAUTH for f in flows)
+
+
+async def test_unload(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The entry unloads cleanly."""
+    await _setup(hass, mock_config_entry)
+    assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
+    assert mock_config_entry.state is ConfigEntryState.NOT_LOADED

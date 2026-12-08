@@ -1,0 +1,125 @@
+# Octopus Energy Italia Bollette
+
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![Validate](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/validate.yml/badge.svg)](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/validate.yml)
+[![Tests](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/tests.yml/badge.svg)](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/tests.yml)
+
+*[English below](#english)*
+
+Integrazione per Home Assistant che legge **tutte le bollette** di luce e gas dal
+tuo account **Octopus Energy Italia**, dall'inizio del contratto, e ne ricava
+consumi e costi mensili da usare nella dashboard Energia, nei grafici e nelle
+automazioni.
+
+> Integrazione non ufficiale, non affiliata a Octopus Energy. Usa la stessa API
+> dell'area clienti, in sola lettura.
+
+## Cosa fornisce
+
+Per ogni fornitura (un dispositivo per la luce e uno per il gas di ogni account):
+
+| Sensore | Descrizione |
+|---|---|
+| Ultima bolletta | Importo (addebiti meno accrediti); negli attributi numero, date, periodo, consumo e l'elenco delle ultime bollette |
+| Consumo / Costo ultimo mese | kWh o m³ e € dell'ultimo mese fatturato, con quota energia e quota fissa |
+| Prezzo medio unitario | €/kWh o €/m³ realmente pagato nell'ultimo mese, tasse incluse |
+| Spesa / Consumo anno in corso | Dall'inizio dell'anno fino all'ultimo mese fatturato |
+| … stesso periodo anno precedente | Gli stessi mesi dell'anno prima |
+| Variazione su anno precedente | Differenza % calcolata solo sui mesi presenti in entrambi gli anni |
+| Spesa / Consumo ultimi 12 mesi | Somma degli ultimi 12 mesi fatturati |
+
+Inoltre:
+
+- **Statistiche a lungo termine** di consumo e costo mensili, importate per tutto
+  lo storico: `octopus_bollette_it:<account>_<electricity|gas>_<consumption|cost>`.
+- **Servizio `octopus_bollette_it.get_bill_pdf`**: restituisce un link temporaneo
+  al PDF di una bolletta.
+- **Rifatturazioni gestite**: se Octopus ricalcola un mese, viene tenuto solo
+  l'ultimo addebito, senza contare due volte i consumi.
+- Gas: Octopus fattura in Smc (standard metri cubi); Home Assistant non ha
+  questa unità, quindi i valori sono riportati come m³.
+
+## Installazione
+
+### HACS
+
+1. HACS → menu ⋮ → *Archivi digitali personalizzati* → aggiungi
+   `https://github.com/giannisigalotti/ha-octopus-bollette`, categoria *Integrazione*.
+2. Installa **Octopus Energy Italia Bollette** e riavvia Home Assistant.
+
+### Manuale
+
+Copia `custom_components/octopus_bollette_it` nella cartella
+`custom_components` di Home Assistant e riavvia.
+
+## Configurazione
+
+*Impostazioni → Dispositivi e servizi → Aggiungi integrazione →
+Octopus Energy Italia Bollette*, poi inserisci e-mail e password dell'area
+clienti Octopus. Per più account (per esempio casa e seconda casa con accessi
+diversi) aggiungi l'integrazione una volta per ogni accesso.
+
+I dati vengono aggiornati ogni 6 ore; le bollette sono mensili.
+
+## Dashboard Energia
+
+In *Impostazioni → Dashboard → Energia*:
+
+- **Rete elettrica → Aggiungi consumo**: scegli la statistica
+  *Octopus … luce consumo*; per i costi seleziona *Usa un'entità che registra i
+  costi totali* e la statistica *Octopus … luce costo*.
+- **Consumo di gas → Aggiungi fonte di gas**: *Octopus … gas consumo* e, per i
+  costi, *Octopus … gas costo*.
+
+Così hai grafici mensili e annuali e il confronto con il periodo precedente. I
+dati sono mensili: nella vista giornaliera il mese compare il primo giorno.
+
+## Dashboard d'esempio
+
+[`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml) contiene una
+dashboard pronta con ultima bolletta, confronto con l'anno precedente, grafici
+mensili e l'elenco delle bollette.
+
+## Link al PDF di una bolletta
+
+```yaml
+action: octopus_bollette_it.get_bill_pdf
+data:
+  config_entry_id: 0123456789abcdef
+  bill: KE-26-1B2C3D4E-011
+response_variable: pdf
+```
+
+`pdf.url` è un link temporaneo, valido per poco tempo.
+
+## Diagnostica
+
+La diagnostica (*menu ⋮ → Scarica diagnostica*) non contiene e-mail né password.
+
+---
+
+## English
+
+Home Assistant integration that reads **every electricity and gas bill** of an
+**Octopus Energy Italia** account, since the start of the contract, and turns
+them into monthly consumption and cost.
+
+- One device per supply with sensors for the last bill, last month consumption
+  and cost, average unit price, year-to-date cost and consumption compared with
+  the same months of the previous year, and the last 12 months.
+- Long-term statistics of monthly consumption and cost for the whole history,
+  ready for the Energy dashboard
+  (`octopus_bollette_it:<account>_<electricity|gas>_<consumption|cost>`).
+- `octopus_bollette_it.get_bill_pdf` returns a temporary link to a bill PDF.
+- Re-billed months are counted once (the newest charge wins).
+- Gas is billed in standard cubic metres (Smc) and reported as m³.
+
+Install through HACS as a custom repository (category *Integration*) or copy
+`custom_components/octopus_bollette_it`, restart, then add the integration with
+the e-mail and password of the Octopus customer area. Add it once per login.
+
+Unofficial integration, not affiliated with Octopus Energy.
+
+## Licenza / License
+
+MIT

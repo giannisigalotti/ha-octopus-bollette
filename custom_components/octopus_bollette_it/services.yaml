@@ -1,0 +1,12 @@
+get_bill_pdf:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: octopus_bollette_it
+    bill:
+      required: true
+      example: "KE-26-ABCDEF12-011"
+      selector:
+        text:

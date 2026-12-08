@@ -1,0 +1,122 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Octopus Energy Italia login",
+        "description": "Enter the e-mail and password of your Octopus Energy Italia account. Add the integration again for every other login.",
+        "data": {
+          "email": "E-mail",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "The e-mail used to log in to octopusenergy.it.",
+          "password": "Stored in Home Assistant to read the bills."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Octopus login expired",
+        "description": "The password of {email} was refused. Enter the current one.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The current Octopus Energy Italia password."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-mail or password not accepted.",
+      "cannot_connect": "Cannot reach the Octopus Energy Italia API.",
+      "no_accounts": "No account is linked to this login.",
+      "unknown": "Unexpected error, see the logs."
+    },
+    "abort": {
+      "already_configured": "This login is already configured.",
+      "reauth_successful": "Password updated."
+    }
+  },
+  "device": {
+    "electricity": {
+      "name": "Octopus {account} electricity"
+    },
+    "gas": {
+      "name": "Octopus {account} gas"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_bill": {
+        "name": "Last bill"
+      },
+      "last_month_consumption": {
+        "name": "Last month consumption"
+      },
+      "last_month_cost": {
+        "name": "Last month cost"
+      },
+      "unit_price": {
+        "name": "Average unit price"
+      },
+      "year_cost": {
+        "name": "Cost this year"
+      },
+      "previous_year_cost": {
+        "name": "Cost same period last year"
+      },
+      "year_cost_change": {
+        "name": "Cost change vs last year"
+      },
+      "year_consumption": {
+        "name": "Consumption this year"
+      },
+      "previous_year_consumption": {
+        "name": "Consumption same period last year"
+      },
+      "year_consumption_change": {
+        "name": "Consumption change vs last year"
+      },
+      "last_12_months_cost": {
+        "name": "Cost last 12 months"
+      },
+      "last_12_months_consumption": {
+        "name": "Consumption last 12 months"
+      },
+      "bills_count": {
+        "name": "Bills"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Octopus Energy Italia refused the credentials."
+    },
+    "update_failed": {
+      "message": "Error reading the bills: {error}"
+    },
+    "entry_not_loaded": {
+      "message": "The selected Octopus entry is not loaded."
+    },
+    "bill_not_found": {
+      "message": "Bill {bill} not found."
+    },
+    "pdf_failed": {
+      "message": "Cannot get the PDF: {error}"
+    }
+  },
+  "services": {
+    "get_bill_pdf": {
+      "name": "Get bill PDF",
+      "description": "Returns a temporary link to the PDF of a bill.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Octopus login",
+          "description": "The entry the bill belongs to."
+        },
+        "bill": {
+          "name": "Bill",
+          "description": "Bill number, as shown in the bill attributes."
+        }
+      }
+    }
+  }
+}
