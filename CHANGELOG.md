@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Icona dell'integrazione (cartella `brand`), richiesta da HACS per l'elenco
+  predefinito. Nessun cambiamento nel funzionamento.
+
 ## 0.3.0
 
 - Dashboard strategy `custom:octopus-bollette`: costruisce da sola la dashboard
