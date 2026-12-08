@@ -7,7 +7,7 @@ from datetime import date
 from custom_components.octopus_bollette_it.const import ELECTRICITY, GAS
 from custom_components.octopus_bollette_it.models import parse_account, parse_bill
 
-from .conftest import ACCOUNT, make_bills
+from .conftest import ACCOUNT, make_bills, other
 
 
 def test_supplies_are_split_by_commodity() -> None:
@@ -122,3 +122,26 @@ def test_unknown_commodity_is_skipped() -> None:
     """Documents that are neither electricity nor gas are ignored."""
     raw = {"__typename": "InvoiceType", "id": "9", "identifier": "XX-1"}
     assert parse_account(ACCOUNT, [raw]) == {}
+
+
+def test_energy_charge_without_consumption_is_counted() -> None:
+    """A separate energy line without kWh (Octopus Go) adds to its bill month."""
+    bills = make_bills()
+    march = next(b for b in bills if b["pbIdentifier"] == "KE-25-TEST0001-003")
+    march["transactions"]["edges"].append(
+        {
+            "node": other(
+                "BillCharge",
+                "Octopus Go energy consumption",
+                5000,
+                date(2025, 3, 31),
+                "OCTOPUS_GO_ENERGY_CONSUMPTION",
+            )
+        }
+    )
+    electricity = parse_account(ACCOUNT, bills)[ELECTRICITY]
+    usage = electricity.monthly[date(2025, 3, 1)]
+    assert usage.cost == 140.0  # 90 + 50, the TV fee stays out
+    assert usage.extra_cost == 50.0
+    assert usage.variable_cost == 130.0  # minus the 10 € fixed fee
+    assert electricity.monthly[date(2025, 4, 1)].cost == 90.0

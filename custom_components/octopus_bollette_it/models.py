@@ -6,7 +6,7 @@ unit tested on recorded API answers.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -14,6 +14,8 @@ from .const import ELECTRICITY, GAS
 
 UNIT_TO_COMMODITY = {"kwh": ELECTRICITY, "smc": GAS, "m3": GAS, "mc": GAS}
 PREFIX_TO_COMMODITY = {"KE": ELECTRICITY, "KG": GAS}
+# Charges without consumption that are not part of the energy cost.
+NON_ENERGY_REASON_PREFIXES = ("TELEVISION_FEE",)
 
 
 def _cents(value: Any) -> float:
@@ -46,6 +48,9 @@ class MonthlyUsage:
     fixed_cost: float  # supplyCharge, net euro
     posted: date
     bill_identifier: str
+    # Energy charges billed on separate lines without consumption (e.g. the
+    # energy part of the Octopus Go tariff), gross euro, already in ``cost``.
+    extra_cost: float = 0.0
 
     @property
     def variable_cost(self) -> float:
@@ -298,6 +303,32 @@ def parse_bill(raw: dict[str, Any]) -> Bill:
     )
 
 
+def _add_extra(
+    extras: dict[str, dict[date, tuple[float, float]]],
+    bill: Bill,
+    tx: dict[str, Any],
+) -> None:
+    """Add an energy charge without consumption to the month of its bill.
+
+    Some tariffs bill part of the energy on a separate line without kWh (the
+    Octopus Go "energy consumption" line): it belongs to the month the bill
+    covers. TV licence lines and their ledger transfers are not energy.
+    """
+    reason = str(tx.get("reasonCode") or "")
+    if reason.startswith(NON_ENERGY_REASON_PREFIXES) or bill.period_from is None:
+        return
+    if bill.commodity is None:
+        return
+    amounts = tx.get("amounts") or {}
+    month = bill.period_from.replace(day=1)
+    months = extras.setdefault(bill.commodity, {})
+    gross, net = months.get(month, (0.0, 0.0))
+    months[month] = (
+        gross + _cents(amounts.get("gross")),
+        net + _cents(amounts.get("net")),
+    )
+
+
 def parse_account(
     account_number: str, raw_bills: list[dict[str, Any]]
 ) -> dict[str, SupplyData]:
@@ -310,6 +341,8 @@ def parse_account(
     supplies: dict[str, SupplyData] = {}
     # (month) -> (sort key, usage) per commodity
     best: dict[str, dict[date, tuple[tuple[date, date], MonthlyUsage]]] = {}
+    # (month) -> (gross, net) of energy charges without consumption, per commodity
+    extras: dict[str, dict[date, tuple[float, float]]] = {}
 
     for raw in raw_bills:
         bill = parse_bill(raw)
@@ -323,7 +356,10 @@ def parse_account(
             continue
         for tx in _transactions(raw):
             cons = tx.get("consumption")
-            if tx.get("__typename") != "BillCharge" or not cons:
+            if tx.get("__typename") != "BillCharge":
+                continue
+            if not cons:
+                _add_extra(extras, bill, tx)
                 continue
             start, end = _date(cons.get("startDate")), _date(cons.get("endDate"))
             posted = _date(tx.get("postedDate")) or bill.issued or date.min
@@ -353,7 +389,16 @@ def parse_account(
         supply.bills.sort(
             key=lambda b: (b.issued or date.min, b.identifier), reverse=True
         )
-        supply.monthly = {
+        monthly = {
             month: usage for month, (_, usage) in best.get(commodity, {}).items()
         }
+        for month, (gross, net) in extras.get(commodity, {}).items():
+            if (usage := monthly.get(month)) is not None:
+                monthly[month] = replace(
+                    usage,
+                    cost=round(usage.cost + gross, 2),
+                    net_cost=round(usage.net_cost + net, 2),
+                    extra_cost=round(usage.extra_cost + gross, 2),
+                )
+        supply.monthly = monthly
     return supplies

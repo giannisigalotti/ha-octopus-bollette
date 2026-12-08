@@ -9,6 +9,9 @@
 - Statistiche `_previous_year`: l'anno precedente spostato di 12 mesi, per i
   grafici "quest'anno contro l'anno prima".
 - Link diretto al PDF negli attributi (`pdf`), firmato e valido 24 ore.
+- Correzione: gli addebiti di energia su righe senza consumo (per esempio la
+  quota energia della tariffa Octopus Go) ora sono contati nel costo del mese.
+  Prima il costo di quei mesi risultava troppo basso.
 
 ## 0.1.0
 
