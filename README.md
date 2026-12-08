@@ -87,12 +87,24 @@ dati sono mensili: nella vista giornaliera il mese compare il primo giorno.
 
 L'integrazione include una *dashboard strategy* che costruisce da sola la
 dashboard per tutte le utenze configurate: niente da copiare e da adattare, i
-sensori e le statistiche si trovano da soli. Dopo l'installazione (e un riavvio
-di Home Assistant):
+sensori e le statistiche si trovano da soli.
 
-1. *Impostazioni → Dashboard → Aggiungi dashboard → Nuova dashboard da zero*;
-2. apri la dashboard, *Modifica* (matita) → menu ⋮ → *Editor di configurazione*;
-3. sostituisci il contenuto con:
+> **Prima di tutto.** Il modulo della dashboard viene caricato solo quando
+> l'integrazione è configurata. Dopo il download da HACS: riavvia Home
+> Assistant, aggiungi l'integrazione (una voce per ogni login Octopus) e
+> **ricarica la pagina del browser senza cache** (Cmd+Maiusc+R sul Mac,
+> Ctrl+F5 su Windows). Senza queste tre cose la dashboard non compare tra le
+> scelte.
+
+Poi, per creare la dashboard:
+
+1. *Impostazioni → Dashboard → Aggiungi dashboard* e scegli **Octopus Bollette**
+   in fondo all'elenco, tra le strategy della community: si apre un modulo con
+   le opzioni (titolo, conti, blocchi da nascondere…).
+
+   In alternativa, scegli *Nuova dashboard da zero*, aprila, *Modifica*
+   (matita) → menu ⋮ → *Editor di configurazione* e sostituisci il contenuto
+   con:
 
 ```yaml
 strategy:
@@ -162,7 +174,8 @@ quando crei una nuova dashboard con questa strategy.
 ### Come scheda di una dashboard che hai già
 
 Se vuoi le bollette come una scheda in mezzo alle altre, usa la strategy per
-singola scheda nell'editor di configurazione della dashboard. Titolo e icona
+singola scheda nell'editor di configurazione della dashboard (per le schede
+Home Assistant non ha un elenco di scelta: si scrive in YAML). Titolo e icona
 della linguetta si impostano sulla scheda, non nella strategy:
 
 ```yaml
@@ -281,8 +294,11 @@ them into monthly consumption and cost.
   dashboard you already have, and a section strategy (`sections: [{strategy:
   {type: custom:octopus-bollette, account: A-…, commodity: gas}}]`) drops a
   single supply block into a sections page, with charts on the last 12 months.
-  The dashboard and section strategies have a visual editor; the language
-  follows Home Assistant's (Italian or English).
+  The dashboard and section strategies have a visual editor and show up in
+  Home Assistant's pickers; the language follows Home Assistant's (Italian or
+  English). The strategies are loaded only once the integration is configured:
+  after installing, restart, add the integration and hard-reload the browser.
+  There is no picker for view strategies, those are YAML only.
 - [`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml): a ready made
   dashboard (standard cards only) with the last bill and its PDF, the
   comparison with last year (also without the fixed fee), month by month
