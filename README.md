@@ -23,6 +23,9 @@ Per ogni fornitura (un dispositivo per la luce e uno per il gas di ogni account)
 | Ultima bolletta | Importo (addebiti meno accrediti); negli attributi numero, date, periodo, consumo e l'elenco delle ultime bollette |
 | Consumo / Costo ultimo mese | kWh o m³ e € dell'ultimo mese fatturato, con quota energia e quota fissa |
 | Prezzo medio unitario | €/kWh o €/m³ realmente pagato nell'ultimo mese, tasse incluse |
+| Prezzo unitario senza quota fissa | Come sopra ma tolta la quota fissa mensile: il costo che dipende davvero dai consumi |
+| Prezzo senza quota fissa anno in corso / anno precedente | Lo stesso prezzo sui mesi confrontati dei due anni |
+| Quota fissa anno in corso | Somma delle quote fisse dall'inizio dell'anno |
 | Spesa / Consumo anno in corso | Dall'inizio dell'anno fino all'ultimo mese fatturato |
 | … stesso periodo anno precedente | Gli stessi mesi dell'anno prima |
 | Variazione su anno precedente | Differenza % calcolata solo sui mesi presenti in entrambi gli anni |
@@ -32,6 +35,12 @@ Inoltre:
 
 - **Statistiche a lungo termine** di consumo e costo mensili, importate per tutto
   lo storico: `octopus_bollette_it:<account>_<electricity|gas>_<consumption|cost>`.
+  Le statistiche con suffisso `_previous_year` contengono gli stessi valori
+  spostati avanti di 12 mesi: in un grafico a barre mettono ogni mese accanto
+  allo stesso mese dell'anno prima.
+- **Link al PDF**: l'attributo `pdf` dell'ultima bolletta (e di ogni voce
+  dell'elenco `bollette`) è un link che apre il PDF. È firmato da Home Assistant,
+  vale 24 ore e viene rigenerato a ogni aggiornamento.
 - **Servizio `octopus_bollette_it.get_bill_pdf`**: restituisce un link temporaneo
   al PDF di una bolletta.
 - **Rifatturazioni gestite**: se Octopus ricalcola un mese, viene tenuto solo
@@ -82,6 +91,15 @@ mensili e l'elenco delle bollette.
 
 ## Link al PDF di una bolletta
 
+In una scheda Markdown:
+
+```jinja
+<a href="{{ state_attr('sensor.octopus_a_1b2c3d4e_luce_ultima_bolletta', 'pdf') }}" target="_blank">Apri il PDF</a>
+```
+
+Il link funziona per 24 ore anche senza login, quindi non va condiviso. Da
+un'automazione o da uno script si può usare il servizio:
+
 ```yaml
 action: octopus_bollette_it.get_bill_pdf
 data:
@@ -110,6 +128,12 @@ them into monthly consumption and cost.
 - Long-term statistics of monthly consumption and cost for the whole history,
   ready for the Energy dashboard
   (`octopus_bollette_it:<account>_<electricity|gas>_<consumption|cost>`).
+- Average unit price with and without the fixed monthly fee, to compare years
+  whose consumption differs a lot.
+- `*_previous_year` statistics: the same months moved forward 12 months, for
+  "this year vs last year" bar charts.
+- The `pdf` attribute of the last bill sensor (and of every item of `bollette`)
+  is a signed link that opens the PDF for 24 hours.
 - `octopus_bollette_it.get_bill_pdf` returns a temporary link to a bill PDF.
 - Re-billed months are counted once (the newest charge wins).
 - Gas is billed in standard cubic metres (Smc) and reported as m³.

@@ -145,19 +145,53 @@ class OctopusBillsCoordinator(DataUpdateCoordinator[dict[str, AccountData]]):
             unit_of_measurement=self.hass.config.currency,
         )
 
+        current = [(u.month, u.quantity, u.cost) for u in months]
+        self._write_series(consumption_meta, cost_meta, current, tz)
+
+        # The same months of the previous year, moved forward 12 months: plotted
+        # with the series above they give the "this year vs last year" bars.
+        previous = supply.previous_year_series()
+        if previous:
+            self._write_series(
+                StatisticMetaData(
+                    **{
+                        **consumption_meta,
+                        "name": f"{name} consumo anno precedente",
+                        "statistic_id": f"{consumption_meta['statistic_id']}"
+                        "_previous_year",
+                    }
+                ),
+                StatisticMetaData(
+                    **{
+                        **cost_meta,
+                        "name": f"{name} costo anno precedente",
+                        "statistic_id": f"{cost_meta['statistic_id']}_previous_year",
+                    }
+                ),
+                previous,
+                tz,
+            )
+
+    def _write_series(
+        self,
+        consumption_meta: StatisticMetaData,
+        cost_meta: StatisticMetaData,
+        series: list[tuple[date, float, float]],
+        tz: Any,
+    ) -> None:
         consumption: list[StatisticData] = []
         cost: list[StatisticData] = []
         qty_sum = 0.0
         cost_sum = 0.0
-        for usage in months:
-            start = datetime(usage.month.year, usage.month.month, 1, tzinfo=tz)
-            qty_sum += usage.quantity
-            cost_sum += usage.cost
+        for month, quantity, amount in series:
+            start = datetime(month.year, month.month, 1, tzinfo=tz)
+            qty_sum += quantity
+            cost_sum += amount
             consumption.append(
-                StatisticData(start=start, state=usage.quantity, sum=round(qty_sum, 4))
+                StatisticData(start=start, state=quantity, sum=round(qty_sum, 4))
             )
             cost.append(
-                StatisticData(start=start, state=usage.cost, sum=round(cost_sum, 2))
+                StatisticData(start=start, state=amount, sum=round(cost_sum, 2))
             )
 
         async_add_external_statistics(self.hass, consumption_meta, consumption)

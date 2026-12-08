@@ -57,6 +57,18 @@
       "unit_price": {
         "name": "Average unit price"
       },
+      "variable_unit_price": {
+        "name": "Unit price without fixed fee"
+      },
+      "year_variable_unit_price": {
+        "name": "Unit price without fixed fee this year"
+      },
+      "previous_year_variable_unit_price": {
+        "name": "Unit price without fixed fee same period last year"
+      },
+      "year_fixed_cost": {
+        "name": "Fixed fees this year"
+      },
       "year_cost": {
         "name": "Cost this year"
       },

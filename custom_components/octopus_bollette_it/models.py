@@ -47,6 +47,11 @@ class MonthlyUsage:
     posted: date
     bill_identifier: str
 
+    @property
+    def variable_cost(self) -> float:
+        """Gross cost without the fixed monthly fee: what depends on consumption."""
+        return round(self.cost - self.fixed_cost, 2)
+
 
 @dataclass(frozen=True, slots=True)
 class Bill:
@@ -117,16 +122,19 @@ class SupplyData:
 
     def year_to_date(self, year: int, last_month: int) -> tuple[float, float, int]:
         """Return (quantity, cost, months found) for months 1..last_month of year."""
-        found = [
-            u
-            for m, u in self.monthly.items()
-            if m.year == year and m.month <= last_month
-        ]
+        found = self._months_of(year, last_month)
         return (
             round(sum(u.quantity for u in found), 3),
             round(sum(u.cost for u in found), 2),
             len(found),
         )
+
+    def _months_of(self, year: int, last_month: int) -> list[MonthlyUsage]:
+        return [
+            u
+            for m, u in self.monthly.items()
+            if m.year == year and m.month <= last_month
+        ]
 
     def comparison(self) -> dict[str, Any] | None:
         """Compare the current year with the same months of the previous year.
@@ -134,13 +142,18 @@ class SupplyData:
         "Current year" is the year of the latest billed month, up to that month:
         bills arrive a month late, so in January this still compares the year
         just closed with the one before it.
+
+        Besides the totals, the cost is split into the fixed monthly fee and the
+        variable part (everything else, taxes included): when consumption drops a
+        lot, e.g. after adding solar panels, the fixed fee weighs more on the
+        average price, while the variable price per unit shows the real trend.
         """
         last = self.last_month
         if last is None:
             return None
         year, upto = last.month.year, last.month.month
-        qty, cost, months = self.year_to_date(year, upto)
-        prev_qty, prev_cost, prev_months = self.year_to_date(year - 1, upto)
+        cur_all = self._months_of(year, upto)
+        prev_all = self._months_of(year - 1, upto)
         # Percentages compare like with like: only the months billed in both years
         # (e.g. a contract started in February has no January to compare).
         common = [
@@ -150,23 +163,69 @@ class SupplyData:
         ]
         cur = [self.monthly[date(year, m, 1)] for m in common]
         prev = [self.monthly[date(year - 1, m, 1)] for m in common]
+
+        def total(months: list[MonthlyUsage], attr: str) -> float:
+            return round(sum(getattr(u, attr) for u in months), 3)
+
+        def price(months: list[MonthlyUsage], attr: str) -> float | None:
+            qty = total(months, "quantity")
+            return round(total(months, attr) / qty, 4) if qty else None
+
+        has_prev = bool(prev_all)
         return {
             "year": year,
             "up_to_month": upto,
-            "quantity": qty,
-            "cost": cost,
-            "months": months,
-            "previous_quantity": prev_qty if prev_months else None,
-            "previous_cost": prev_cost if prev_months else None,
-            "previous_months": prev_months,
+            "quantity": round(total(cur_all, "quantity"), 3),
+            "cost": round(total(cur_all, "cost"), 2),
+            "fixed_cost": round(total(cur_all, "fixed_cost"), 2),
+            "variable_cost": round(total(cur_all, "variable_cost"), 2),
+            "months": len(cur_all),
+            "previous_quantity": round(total(prev_all, "quantity"), 3)
+            if has_prev
+            else None,
+            "previous_cost": round(total(prev_all, "cost"), 2) if has_prev else None,
+            "previous_fixed_cost": round(total(prev_all, "fixed_cost"), 2)
+            if has_prev
+            else None,
+            "previous_variable_cost": round(total(prev_all, "variable_cost"), 2)
+            if has_prev
+            else None,
+            "previous_months": len(prev_all),
             "compared_months": len(common),
-            "cost_change_pct": _pct(
-                sum(u.cost for u in cur), sum(u.cost for u in prev)
-            ),
+            "cost_change_pct": _pct(total(cur, "cost"), total(prev, "cost")),
             "quantity_change_pct": _pct(
-                sum(u.quantity for u in cur), sum(u.quantity for u in prev)
+                total(cur, "quantity"), total(prev, "quantity")
+            ),
+            "variable_cost_change_pct": _pct(
+                total(cur, "variable_cost"), total(prev, "variable_cost")
+            ),
+            "fixed_cost_change_pct": _pct(
+                total(cur, "fixed_cost"), total(prev, "fixed_cost")
+            ),
+            # Prices per unit on the compared months only.
+            "unit_price": price(cur, "cost"),
+            "previous_unit_price": price(prev, "cost"),
+            "variable_unit_price": price(cur, "variable_cost"),
+            "previous_variable_unit_price": price(prev, "variable_cost"),
+            "variable_unit_price_change_pct": _pct(
+                price(cur, "variable_cost") or 0, price(prev, "variable_cost") or 0
             ),
         }
+
+    def previous_year_series(self) -> list[tuple[date, float, float]]:
+        """Return (month, quantity, cost) of a year before, moved forward 12 months.
+
+        Plotted next to the real months it puts every month beside the same
+        month of the previous year. It stops at the latest billed month.
+        """
+        last = self.last_month
+        if last is None:
+            return []
+        return [
+            (shifted, u.quantity, u.cost)
+            for u in self.months_sorted()
+            if (shifted := u.month.replace(year=u.month.year + 1)) <= last.month
+        ]
 
     def last_12_months(self) -> tuple[float, float]:
         """Return (quantity, cost) of the latest 12 billed months."""

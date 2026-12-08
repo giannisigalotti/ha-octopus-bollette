@@ -26,6 +26,9 @@ def auto_enable_custom_integrations(
     """Start the recorder (a dependency) first, then load custom_components."""
 
 
+FIXED_FEE = 1000  # cents, monthly fixed fee of every supply
+
+
 def _month_end(year: int, month: int) -> date:
     nxt = date(year + (month == 12), month % 12 + 1, 1)
     return date.fromordinal(nxt.toordinal() - 1)
@@ -48,8 +51,8 @@ def charge(
             "endDate": end.isoformat(),
             "quantity": f"{quantity:.4f}",
             "unit": unit,
-            "usageCost": round(net * 0.8),
-            "supplyCharge": round(net * 0.2),
+            "usageCost": net - FIXED_FEE,
+            "supplyCharge": FIXED_FEE,
         },
     }
 

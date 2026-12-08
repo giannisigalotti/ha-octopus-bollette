@@ -20,6 +20,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import BILLS_IN_ATTRIBUTES, DOMAIN, ELECTRICITY
 from .coordinator import OctopusBillsConfigEntry, OctopusBillsCoordinator, month_label
 from .models import SupplyData
+from .views import signed_pdf_path
 
 PARALLEL_UPDATES = 0
 
@@ -37,6 +38,7 @@ class OctopusSensorDescription(SensorEntityDescription):
     value_fn: Callable[[SupplyData], Any]
     attrs_fn: Callable[[SupplyData], dict[str, Any]] | None = None
     unit_kind: str | None = None
+    pdf_links: bool = False
 
 
 def _cmp(key: str) -> Callable[[SupplyData], Any]:
@@ -55,6 +57,24 @@ def _cmp_attrs(supply: SupplyData) -> dict[str, Any]:
         "mesi_fatturati": comparison.get("months"),
         "mesi_anno_precedente": comparison.get("previous_months"),
         "mesi_confrontati": comparison.get("compared_months"),
+        "quota_fissa": comparison.get("fixed_cost"),
+        "quota_fissa_anno_precedente": comparison.get("previous_fixed_cost"),
+        "spesa_senza_quota_fissa": comparison.get("variable_cost"),
+        "spesa_senza_quota_fissa_anno_precedente": comparison.get(
+            "previous_variable_cost"
+        ),
+        "variazione_spesa_senza_quota_fissa": comparison.get(
+            "variable_cost_change_pct"
+        ),
+        "prezzo_medio": comparison.get("unit_price"),
+        "prezzo_medio_anno_precedente": comparison.get("previous_unit_price"),
+        "prezzo_senza_quota_fissa": comparison.get("variable_unit_price"),
+        "prezzo_senza_quota_fissa_anno_precedente": comparison.get(
+            "previous_variable_unit_price"
+        ),
+        "variazione_prezzo_senza_quota_fissa": comparison.get(
+            "variable_unit_price_change_pct"
+        ),
     }
 
 
@@ -91,6 +111,7 @@ def _monthly_attrs(supply: SupplyData) -> dict[str, Any]:
                 "mese": month_label(u.month),
                 "consumo": u.quantity,
                 "costo": u.cost,
+                "fisso": u.fixed_cost,
             }
             for u in supply.months_sorted()[-BILLS_IN_ATTRIBUTES:]
         ]
@@ -104,6 +125,13 @@ def _unit_price(supply: SupplyData) -> float | None:
     return round(usage.cost / usage.quantity, 4)
 
 
+def _variable_unit_price(supply: SupplyData) -> float | None:
+    usage = supply.last_month
+    if usage is None or not usage.quantity:
+        return None
+    return round(usage.variable_cost / usage.quantity, 4)
+
+
 SENSORS: tuple[OctopusSensorDescription, ...] = (
     OctopusSensorDescription(
         key="last_bill",
@@ -113,6 +141,7 @@ SENSORS: tuple[OctopusSensorDescription, ...] = (
         suggested_display_precision=2,
         value_fn=_last_bill,
         attrs_fn=_last_bill_attrs,
+        pdf_links=True,
     ),
     OctopusSensorDescription(
         key="last_month_consumption",
@@ -137,6 +166,38 @@ SENSORS: tuple[OctopusSensorDescription, ...] = (
         unit_kind=PRICE,
         suggested_display_precision=4,
         value_fn=_unit_price,
+    ),
+    OctopusSensorDescription(
+        key="variable_unit_price",
+        translation_key="variable_unit_price",
+        unit_kind=PRICE,
+        suggested_display_precision=4,
+        value_fn=_variable_unit_price,
+    ),
+    OctopusSensorDescription(
+        key="year_variable_unit_price",
+        translation_key="year_variable_unit_price",
+        unit_kind=PRICE,
+        suggested_display_precision=4,
+        value_fn=_cmp("variable_unit_price"),
+        attrs_fn=_cmp_attrs,
+    ),
+    OctopusSensorDescription(
+        key="previous_year_variable_unit_price",
+        translation_key="previous_year_variable_unit_price",
+        unit_kind=PRICE,
+        suggested_display_precision=4,
+        value_fn=_cmp("previous_variable_unit_price"),
+        attrs_fn=_cmp_attrs,
+    ),
+    OctopusSensorDescription(
+        key="year_fixed_cost",
+        translation_key="year_fixed_cost",
+        device_class=SensorDeviceClass.MONETARY,
+        unit_kind=CURRENCY,
+        suggested_display_precision=2,
+        value_fn=_cmp("fixed_cost"),
+        attrs_fn=_cmp_attrs,
     ),
     OctopusSensorDescription(
         key="year_cost",
@@ -244,7 +305,7 @@ class OctopusBillSensor(CoordinatorEntity[OctopusBillsCoordinator], SensorEntity
     """A value computed from the bills of one supply."""
 
     _attr_has_entity_name = True
-    _unrecorded_attributes = frozenset({"bollette", "mesi"})
+    _unrecorded_attributes = frozenset({"bollette", "mesi", "pdf"})
     entity_description: OctopusSensorDescription
 
     def __init__(
@@ -314,4 +375,19 @@ class OctopusBillSensor(CoordinatorEntity[OctopusBillsCoordinator], SensorEntity
         supply = self._supply
         if supply is None or self.entity_description.attrs_fn is None:
             return None
-        return self.entity_description.attrs_fn(supply)
+        attrs = self.entity_description.attrs_fn(supply)
+        if self.entity_description.pdf_links:
+            self._add_pdf_links(attrs)
+        return attrs
+
+    def _add_pdf_links(self, attrs: dict[str, Any]) -> None:
+        """Add a signed link that opens the PDF, for the bill and the list."""
+        entry_id = self.coordinator.config_entry.entry_id
+
+        def link(bill_id: str | None) -> str | None:
+            return signed_pdf_path(self.hass, entry_id, bill_id) if bill_id else None
+
+        if "id" in attrs:
+            attrs["pdf"] = link(attrs["id"])
+        for item in attrs.get("bollette", []):
+            item["pdf"] = link(item.get("id"))

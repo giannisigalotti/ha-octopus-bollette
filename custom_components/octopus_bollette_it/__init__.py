@@ -18,6 +18,7 @@ import voluptuous as vol
 from .api import OctopusApiError
 from .const import ATTR_BILL, ATTR_CONFIG_ENTRY_ID, DOMAIN, SERVICE_GET_BILL_PDF
 from .coordinator import OctopusBillsConfigEntry, OctopusBillsCoordinator
+from .views import OctopusBillPdfView
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
@@ -72,6 +73,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=GET_BILL_PDF_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
+    hass.http.register_view(OctopusBillPdfView())
     return True
 
 

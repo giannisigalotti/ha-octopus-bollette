@@ -63,6 +63,17 @@ async def test_sensors(
     assert float(price.state) == 0.3
     assert price.attributes["unit_of_measurement"] == "EUR/kWh"
     assert float(_state(hass, f"{slug}_electricity_last_12_months_cost").state) == 1080
+    assert float(_state(hass, f"{slug}_gas_year_variable_unit_price").state) == 1.1235
+    year_fixed = _state(hass, f"{slug}_gas_year_fixed_cost")
+    assert float(year_fixed.state) == 100.0
+    assert year_fixed.attributes["prezzo_senza_quota_fissa_anno_precedente"] == 1.1
+    monthly = _state(hass, f"{slug}_gas_last_month_cost").attributes["mesi"]
+    assert monthly[-1] == {
+        "mese": "2026-10",
+        "consumo": 80.0,
+        "costo": 100.0,
+        "fisso": 10.0,
+    }
 
 
 async def test_statistics(
@@ -107,6 +118,62 @@ async def test_statistics(
         {"sum"},
     )
     assert stats[gas_id][-1]["sum"] == 2010
+
+
+async def test_previous_year_statistics(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Last year's months are also stored moved forward by 12 months."""
+    await _setup(hass, mock_config_entry)
+    await async_wait_recording_done(hass)
+
+    prefix = f"{DOMAIN}:{ACCOUNT.lower().replace('-', '_')}_gas"
+    qty_id, cost_id = (
+        f"{prefix}_consumption_previous_year",
+        f"{prefix}_cost_previous_year",
+    )
+    stats = await recorder_mock.async_add_executor_job(
+        statistics_during_period,
+        hass,
+        datetime(2024, 1, 1, tzinfo=dt_util.UTC),
+        None,
+        {qty_id, cost_id},
+        "month",
+        None,
+        {"change"},
+    )
+    # 2025-01..2025-10 shown on 2026-01..2026-10.
+    assert len(stats[qty_id]) == 10
+    first = dt_util.as_local(dt_util.utc_from_timestamp(stats[qty_id][0]["start"]))
+    assert (first.year, first.month) == (2026, 1)
+    assert stats[qty_id][0]["change"] == 100
+    assert stats[cost_id][-1]["change"] == 120.0
+
+
+async def test_pdf_link(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    hass_client_no_auth,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The signed link in the attributes redirects to the PDF without a login."""
+    await _setup(hass, mock_config_entry)
+    attrs = _state(hass, f"{ACCOUNT.lower()}_gas_last_bill").attributes
+    assert attrs["pdf"].startswith(f"/api/{DOMAIN}/pdf/")
+    assert all("authSig=" in b["pdf"] for b in attrs["bollette"])
+
+    client = await hass_client_no_auth()
+    resp = await client.get(attrs["pdf"], allow_redirects=False)
+    assert resp.status == 302
+    assert resp.headers["Location"] == "https://example.com/bill.pdf"
+
+    # Without the signature the view needs a logged in user.
+    resp = await client.get(attrs["pdf"].split("?")[0], allow_redirects=False)
+    assert resp.status == 401
 
 
 async def test_get_bill_pdf(

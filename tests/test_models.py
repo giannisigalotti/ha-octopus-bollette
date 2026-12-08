@@ -70,6 +70,24 @@ def test_year_comparison() -> None:
     assert cmp["cost_change_pct"] == -15.8
 
 
+def test_comparison_without_fixed_fee() -> None:
+    """The variable part (cost minus fixed fee) and its unit price are compared."""
+    cmp = parse_account(ACCOUNT, make_bills())[GAS].comparison()
+    assert cmp is not None
+    # Fixed fee 10 €/month: 2026 = 1010 - 100, 2025 = 1200 - 100.
+    assert cmp["fixed_cost"] == 100.0
+    assert cmp["previous_fixed_cost"] == 100.0
+    assert cmp["variable_cost"] == 910.0
+    assert cmp["previous_variable_cost"] == 1100.0
+    assert cmp["variable_cost_change_pct"] == -17.3
+    assert cmp["fixed_cost_change_pct"] == 0.0
+    assert cmp["unit_price"] == 1.2469  # 1010 / 810
+    assert cmp["previous_unit_price"] == 1.2
+    assert cmp["variable_unit_price"] == 1.1235  # 910 / 810
+    assert cmp["previous_variable_unit_price"] == 1.1
+    assert cmp["variable_unit_price_change_pct"] == 2.1
+
+
 def test_comparison_uses_only_common_months() -> None:
     """A contract started mid-year compares only the months of both years."""
     bills = [

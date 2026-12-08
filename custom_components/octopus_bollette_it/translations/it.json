@@ -57,6 +57,18 @@
       "unit_price": {
         "name": "Prezzo medio unitario"
       },
+      "variable_unit_price": {
+        "name": "Prezzo unitario senza quota fissa"
+      },
+      "year_variable_unit_price": {
+        "name": "Prezzo senza quota fissa anno in corso"
+      },
+      "previous_year_variable_unit_price": {
+        "name": "Prezzo senza quota fissa stesso periodo anno precedente"
+      },
+      "year_fixed_cost": {
+        "name": "Quota fissa anno in corso"
+      },
       "year_cost": {
         "name": "Spesa anno in corso"
       },
