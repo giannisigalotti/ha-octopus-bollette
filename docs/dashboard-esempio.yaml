@@ -1,87 +1,275 @@
-# Dashboard d'esempio per una fornitura (luce) dell'integrazione
-# Octopus Energy Italia Bollette.
+# Dashboard d'esempio dell'integrazione Octopus Energy Italia Bollette:
+# per luce e gas ultima bolletta con link al PDF, confronto con l'anno
+# precedente (anche senza quota fissa), dettaglio mese per mese, elenco delle
+# bollette e grafici con il selettore di periodo della dashboard Energia.
 #
-# Sostituisci:
-#   a_xxxxxxxx  -> il numero di account in minuscolo, con "_" al posto di "-"
-#                  (es. A-1B2C3D4E -> a_1b2c3d4e)
-#   electricity -> gas per la fornitura del gas
-# Gli entity_id dei sensori dipendono dal nome del dispositivo: controllali in
-# Impostazioni > Dispositivi e servizi > Octopus Energy Italia Bollette.
+# Sostituisci in tutto il file:
+#   a_1b2c3d4e -> il tuo numero di account in minuscolo, con "_" al posto di "-"
+#                 (A-1B2C3D4E -> a_1b2c3d4e)
+# Gli entity_id dipendono dal nome del dispositivo (e dall'area, se ne assegni
+# una): controllali in Impostazioni > Dispositivi e servizi > Octopus Energy
+# Italia Bollette. Se hai solo la luce, togli le due sezioni del gas.
 #
 # Uso: Impostazioni > Dashboard > Aggiungi dashboard > Nuova dashboard da zero,
-# poi menu ⋮ > Modifica > menu ⋮ > Editor di configurazione, e incolla.
+# poi Modifica > menu ⋮ > Editor di configurazione, e incolla.
+#
+# I grafici seguono il selettore di periodo in fondo alla pagina: scegli
+# "Quest'anno" una volta e il browser lo ricorda.
 
 title: Bollette Octopus
 views:
-  - title: Luce
-    path: luce
-    icon: mdi:flash
-    type: sections
-    max_columns: 3
-    sections:
-      - type: grid
-        cards:
-          - type: heading
-            heading: Ultima bolletta
-            icon: mdi:receipt-text
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_ultima_bolletta
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_consumo_ultimo_mese
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_costo_ultimo_mese
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_prezzo_medio_unitario
-      - type: grid
-        cards:
-          - type: heading
-            heading: Anno in corso e anno precedente
-            icon: mdi:calendar-compare
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_spesa_anno_in_corso
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_spesa_stesso_periodo_anno_precedente
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_variazione_spesa_su_anno_precedente
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_consumo_anno_in_corso
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_consumo_stesso_periodo_anno_precedente
-          - type: tile
-            entity: sensor.octopus_a_xxxxxxxx_luce_variazione_consumo_su_anno_precedente
-      - type: grid
-        column_span: 3
-        cards:
-          - type: heading
-            heading: Consumi e costi mensili
-            icon: mdi:chart-bar
-          - type: statistics-graph
-            title: Consumo mensile (kWh)
-            chart_type: bar
-            period: month
-            days_to_show: 730
-            stat_types: [change]
-            entities:
-              - octopus_bollette_it:a_xxxxxxxx_electricity_consumption
-          - type: statistics-graph
-            title: Costo mensile (€)
-            chart_type: bar
-            period: month
-            days_to_show: 730
-            stat_types: [change]
-            entities:
-              - octopus_bollette_it:a_xxxxxxxx_electricity_cost
-      - type: grid
-        column_span: 3
-        cards:
-          - type: heading
-            heading: Bollette
-            icon: mdi:file-document-multiple
-          - type: markdown
-            content: >-
-              {% set b = state_attr('sensor.octopus_a_xxxxxxxx_luce_ultima_bolletta', 'bollette') or [] %}
-              | Numero | Emessa | Periodo | Consumo | Importo |
-              |---|---|---|---:|---:|
-              {% for x in b -%}
-              | {{ x.numero }} | {{ x.emessa }} | {{ x.dal }} → {{ x.al }} | {{ x.consumo }} {{ x.unita }} | {{ '%.2f' | format(x.importo) }} € |
-              {% endfor %}
+- title: Bollette
+  path: bollette
+  type: sections
+  max_columns: 2
+  icon: mdi:receipt-text
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Luce
+      icon: mdi:flash
+    - type: markdown
+      content: |
+        {%- set e = 'sensor.octopus_a_1b2c3d4e_luce_ultima_bolletta' -%}
+        {%- set a = states[e].attributes if states[e] is defined else {} -%}
+        {%- set nomi = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'] -%}
+        {%- if a.get('numero') -%}
+        {%- set d = as_datetime(a.dal) -%}
+        <ha-icon icon="mdi:receipt-text-outline"></ha-icon> Ultima bolletta · {{ nomi[d.month-1] }} {{ d.year }}
+        # {{ ('%.2f' | format(states(e) | float(0))) | replace('.', ',') }} €
+        {{ (a.consumo | round(0) | int) ~ ' ' ~ a.unita if a.consumo is not none else '' }} · emessa il {{ as_timestamp(a.emessa) | timestamp_custom('%d/%m/%Y') }} · n. {{ a.numero }}
+
+        <a href="{{ a.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon> Apri il PDF</a>
+        {%- else -%}
+        Nessuna bolletta.
+        {%- endif -%}
+    - type: markdown
+      content: |
+        {%- set m = state_attr('sensor.octopus_a_1b2c3d4e_luce_costo_ultimo_mese', 'mesi') or [] -%}
+        {%- set u = 'kWh' -%}
+        {%- if m -%}
+        {%- set ns = namespace(q={}, c={}, f={}) -%}
+        {%- for x in m -%}
+        {%- set ns.q = dict(ns.q, **{x.mese: x.consumo}) -%}{%- set ns.c = dict(ns.c, **{x.mese: x.costo}) -%}{%- set ns.f = dict(ns.f, **{x.mese: x.fisso}) -%}
+        {%- endfor -%}
+        {%- set last = (m | last).mese -%}
+        {%- set y = last[:4] | int -%}{%- set L = last[5:] | int -%}
+        {%- set t = namespace(n=[], q0=0, q1=0, c0=0, c1=0, f0=0, f1=0) -%}
+        {%- for i in range(1, L + 1) -%}
+        {%- set a = '%04d-%02d' | format(y - 1, i) -%}{%- set b = '%04d-%02d' | format(y, i) -%}
+        {%- if a in ns.c and b in ns.c -%}
+        {%- set t.n = t.n + [i] -%}
+        {%- set t.q0 = t.q0 + ns.q[a] -%}{%- set t.q1 = t.q1 + ns.q[b] -%}
+        {%- set t.c0 = t.c0 + ns.c[a] -%}{%- set t.c1 = t.c1 + ns.c[b] -%}
+        {%- set t.f0 = t.f0 + ns.f[a] -%}{%- set t.f1 = t.f1 + ns.f[b] -%}
+        {%- endif -%}
+        {%- endfor -%}
+        {%- set nomi = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'] -%}
+        {%- macro n(x, d=2) -%}{{ ('%.' ~ d ~ 'f') | format(x) | replace('.', ',') }}{%- endmacro -%}
+        {%- macro delta(a, b, lower_is_good=true) -%}
+        {%- if a -%}{%- set p = (b - a) / a * 100 -%}{{ ('🟢' if (p < 0) == lower_is_good else '🔴') if p | abs >= 0.5 else '⚪' }} {{ ('%+.0f' | format(p)) | replace('-', '−') }}%{%- else -%}—{%- endif -%}
+        {%- endmacro -%}
+        {%- if t.n -%}
+        **{{ y }} contro {{ y - 1 }}** · {{ nomi[t.n[0]-1] }}–{{ nomi[t.n[-1]-1] }} ({{ t.n | count }} mesi)
+
+        | | {{ y - 1 }} | {{ y }} | Δ |
+        |:--|--:|--:|--:|
+        | Consumo | {{ n(t.q0, 0) }} {{ u }} | {{ n(t.q1, 0) }} {{ u }} | {{ delta(t.q0, t.q1) }} |
+        | Spesa totale | {{ n(t.c0) }} € | {{ n(t.c1) }} € | {{ delta(t.c0, t.c1) }} |
+        | Quota fissa | {{ n(t.f0) }} € | {{ n(t.f1) }} € | {{ delta(t.f0, t.f1) }} |
+        | Spesa senza quota fissa | {{ n(t.c0 - t.f0) }} € | {{ n(t.c1 - t.f1) }} € | {{ delta(t.c0 - t.f0, t.c1 - t.f1) }} |
+        | Prezzo medio | {{ n(t.c0 / t.q0, 3) if t.q0 else '—' }} | {{ n(t.c1 / t.q1, 3) if t.q1 else '—' }} | {{ delta(t.c0 / t.q0, t.c1 / t.q1) if t.q0 and t.q1 else '—' }} |
+        | **Prezzo senza quota fissa** | **{{ n((t.c0 - t.f0) / t.q0, 3) if t.q0 else '—' }}** | **{{ n((t.c1 - t.f1) / t.q1, 3) if t.q1 else '—' }}** | **{{ delta((t.c0 - t.f0) / t.q0, (t.c1 - t.f1) / t.q1) if t.q0 and t.q1 else '—' }}** |
+
+        <sub>Prezzi in €/{{ u }}, IVA e imposte incluse. "Senza quota fissa" = spesa meno la quota fissa mensile: è il costo che dipende davvero dai consumi.</sub>
+        {%- else -%}
+        Non ci sono ancora mesi da confrontare con l'anno precedente.
+        {%- endif -%}
+        {%- else -%}Nessun dato.{%- endif -%}
+    - type: markdown
+      content: |
+        {%- set m = state_attr('sensor.octopus_a_1b2c3d4e_luce_costo_ultimo_mese', 'mesi') or [] -%}
+        {%- set b = state_attr('sensor.octopus_a_1b2c3d4e_luce_ultima_bolletta', 'bollette') or [] -%}
+        {%- set u = 'kWh' -%}
+        {%- macro n(x, d=2) -%}{{ ('%.' ~ d ~ 'f') | format(x) | replace('.', ',') }}{%- endmacro -%}
+        {%- set nomi = ['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'] -%}
+        <details><summary><b>Mese per mese</b></summary>
+
+        | Mese | {{ u }} | € | €/{{ u }} senza q. fissa |
+        |:--|--:|--:|--:|
+        {% for x in m | reverse -%}
+        | {{ nomi[x.mese[5:] | int - 1] }} {{ x.mese[:4] }} | {{ n(x.consumo, 0) }} | {{ n(x.costo) }} | {{ n((x.costo - x.fisso) / x.consumo, 3) if x.consumo else '—' }} |
+        {% endfor %}
+        </details>
+
+        <details><summary><b>Tutte le bollette</b> ({{ b | count }})</summary>
+
+        | Bolletta | Periodo | Consumo | Importo | |
+        |:--|:--|--:|--:|:-:|
+        {% for x in b -%}
+        | {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € | {% if x.pdf %}<a href="{{ x.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon></a>{% endif %} |
+        {% endfor %}
+        </details>
+  - type: grid
+    cards:
+    - type: heading
+      heading: 'Luce: andamento'
+      icon: mdi:chart-bar
+      heading_style: subtitle
+    - type: statistics-graph
+      title: Consumi (kWh)
+      chart_type: bar
+      period: month
+      stat_types:
+      - change
+      energy_date_selection: true
+      collection_key: energy_bollette
+      unit: kWh
+      entities:
+      - entity: octopus_bollette_it:a_1b2c3d4e_electricity_consumption
+        name: Periodo selezionato
+      - entity: octopus_bollette_it:a_1b2c3d4e_electricity_consumption_previous_year
+        name: Stesso mese, anno prima
+    - type: statistics-graph
+      title: Spesa (€)
+      chart_type: bar
+      period: month
+      stat_types:
+      - change
+      energy_date_selection: true
+      collection_key: energy_bollette
+      unit: €
+      entities:
+      - entity: octopus_bollette_it:a_1b2c3d4e_electricity_cost
+        name: Periodo selezionato
+      - entity: octopus_bollette_it:a_1b2c3d4e_electricity_cost_previous_year
+        name: Stesso mese, anno prima
+  - type: grid
+    cards:
+    - type: heading
+      heading: Gas
+      icon: mdi:fire
+    - type: markdown
+      content: |
+        {%- set e = 'sensor.octopus_a_1b2c3d4e_gas_ultima_bolletta' -%}
+        {%- set a = states[e].attributes if states[e] is defined else {} -%}
+        {%- set nomi = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'] -%}
+        {%- if a.get('numero') -%}
+        {%- set d = as_datetime(a.dal) -%}
+        <ha-icon icon="mdi:receipt-text-outline"></ha-icon> Ultima bolletta · {{ nomi[d.month-1] }} {{ d.year }}
+        # {{ ('%.2f' | format(states(e) | float(0))) | replace('.', ',') }} €
+        {{ (a.consumo | round(0) | int) ~ ' ' ~ a.unita if a.consumo is not none else '' }} · emessa il {{ as_timestamp(a.emessa) | timestamp_custom('%d/%m/%Y') }} · n. {{ a.numero }}
+
+        <a href="{{ a.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon> Apri il PDF</a>
+        {%- else -%}
+        Nessuna bolletta.
+        {%- endif -%}
+    - type: markdown
+      content: |
+        {%- set m = state_attr('sensor.octopus_a_1b2c3d4e_gas_costo_ultimo_mese', 'mesi') or [] -%}
+        {%- set u = 'm³' -%}
+        {%- if m -%}
+        {%- set ns = namespace(q={}, c={}, f={}) -%}
+        {%- for x in m -%}
+        {%- set ns.q = dict(ns.q, **{x.mese: x.consumo}) -%}{%- set ns.c = dict(ns.c, **{x.mese: x.costo}) -%}{%- set ns.f = dict(ns.f, **{x.mese: x.fisso}) -%}
+        {%- endfor -%}
+        {%- set last = (m | last).mese -%}
+        {%- set y = last[:4] | int -%}{%- set L = last[5:] | int -%}
+        {%- set t = namespace(n=[], q0=0, q1=0, c0=0, c1=0, f0=0, f1=0) -%}
+        {%- for i in range(1, L + 1) -%}
+        {%- set a = '%04d-%02d' | format(y - 1, i) -%}{%- set b = '%04d-%02d' | format(y, i) -%}
+        {%- if a in ns.c and b in ns.c -%}
+        {%- set t.n = t.n + [i] -%}
+        {%- set t.q0 = t.q0 + ns.q[a] -%}{%- set t.q1 = t.q1 + ns.q[b] -%}
+        {%- set t.c0 = t.c0 + ns.c[a] -%}{%- set t.c1 = t.c1 + ns.c[b] -%}
+        {%- set t.f0 = t.f0 + ns.f[a] -%}{%- set t.f1 = t.f1 + ns.f[b] -%}
+        {%- endif -%}
+        {%- endfor -%}
+        {%- set nomi = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'] -%}
+        {%- macro n(x, d=2) -%}{{ ('%.' ~ d ~ 'f') | format(x) | replace('.', ',') }}{%- endmacro -%}
+        {%- macro delta(a, b, lower_is_good=true) -%}
+        {%- if a -%}{%- set p = (b - a) / a * 100 -%}{{ ('🟢' if (p < 0) == lower_is_good else '🔴') if p | abs >= 0.5 else '⚪' }} {{ ('%+.0f' | format(p)) | replace('-', '−') }}%{%- else -%}—{%- endif -%}
+        {%- endmacro -%}
+        {%- if t.n -%}
+        **{{ y }} contro {{ y - 1 }}** · {{ nomi[t.n[0]-1] }}–{{ nomi[t.n[-1]-1] }} ({{ t.n | count }} mesi)
+
+        | | {{ y - 1 }} | {{ y }} | Δ |
+        |:--|--:|--:|--:|
+        | Consumo | {{ n(t.q0, 0) }} {{ u }} | {{ n(t.q1, 0) }} {{ u }} | {{ delta(t.q0, t.q1) }} |
+        | Spesa totale | {{ n(t.c0) }} € | {{ n(t.c1) }} € | {{ delta(t.c0, t.c1) }} |
+        | Quota fissa | {{ n(t.f0) }} € | {{ n(t.f1) }} € | {{ delta(t.f0, t.f1) }} |
+        | Spesa senza quota fissa | {{ n(t.c0 - t.f0) }} € | {{ n(t.c1 - t.f1) }} € | {{ delta(t.c0 - t.f0, t.c1 - t.f1) }} |
+        | Prezzo medio | {{ n(t.c0 / t.q0, 3) if t.q0 else '—' }} | {{ n(t.c1 / t.q1, 3) if t.q1 else '—' }} | {{ delta(t.c0 / t.q0, t.c1 / t.q1) if t.q0 and t.q1 else '—' }} |
+        | **Prezzo senza quota fissa** | **{{ n((t.c0 - t.f0) / t.q0, 3) if t.q0 else '—' }}** | **{{ n((t.c1 - t.f1) / t.q1, 3) if t.q1 else '—' }}** | **{{ delta((t.c0 - t.f0) / t.q0, (t.c1 - t.f1) / t.q1) if t.q0 and t.q1 else '—' }}** |
+
+        <sub>Prezzi in €/{{ u }}, IVA e imposte incluse. "Senza quota fissa" = spesa meno la quota fissa mensile: è il costo che dipende davvero dai consumi.</sub>
+        {%- else -%}
+        Non ci sono ancora mesi da confrontare con l'anno precedente.
+        {%- endif -%}
+        {%- else -%}Nessun dato.{%- endif -%}
+    - type: markdown
+      content: |
+        {%- set m = state_attr('sensor.octopus_a_1b2c3d4e_gas_costo_ultimo_mese', 'mesi') or [] -%}
+        {%- set b = state_attr('sensor.octopus_a_1b2c3d4e_gas_ultima_bolletta', 'bollette') or [] -%}
+        {%- set u = 'm³' -%}
+        {%- macro n(x, d=2) -%}{{ ('%.' ~ d ~ 'f') | format(x) | replace('.', ',') }}{%- endmacro -%}
+        {%- set nomi = ['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'] -%}
+        <details><summary><b>Mese per mese</b></summary>
+
+        | Mese | {{ u }} | € | €/{{ u }} senza q. fissa |
+        |:--|--:|--:|--:|
+        {% for x in m | reverse -%}
+        | {{ nomi[x.mese[5:] | int - 1] }} {{ x.mese[:4] }} | {{ n(x.consumo, 0) }} | {{ n(x.costo) }} | {{ n((x.costo - x.fisso) / x.consumo, 3) if x.consumo else '—' }} |
+        {% endfor %}
+        </details>
+
+        <details><summary><b>Tutte le bollette</b> ({{ b | count }})</summary>
+
+        | Bolletta | Periodo | Consumo | Importo | |
+        |:--|:--|--:|--:|:-:|
+        {% for x in b -%}
+        | {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € | {% if x.pdf %}<a href="{{ x.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon></a>{% endif %} |
+        {% endfor %}
+        </details>
+  - type: grid
+    cards:
+    - type: heading
+      heading: 'Gas: andamento'
+      icon: mdi:chart-bar
+      heading_style: subtitle
+    - type: statistics-graph
+      title: Consumi (m³)
+      chart_type: bar
+      period: month
+      stat_types:
+      - change
+      energy_date_selection: true
+      collection_key: energy_bollette
+      unit: m³
+      entities:
+      - entity: octopus_bollette_it:a_1b2c3d4e_gas_consumption
+        name: Periodo selezionato
+      - entity: octopus_bollette_it:a_1b2c3d4e_gas_consumption_previous_year
+        name: Stesso mese, anno prima
+    - type: statistics-graph
+      title: Spesa (€)
+      chart_type: bar
+      period: month
+      stat_types:
+      - change
+      energy_date_selection: true
+      collection_key: energy_bollette
+      unit: €
+      entities:
+      - entity: octopus_bollette_it:a_1b2c3d4e_gas_cost
+        name: Periodo selezionato
+      - entity: octopus_bollette_it:a_1b2c3d4e_gas_cost_previous_year
+        name: Stesso mese, anno prima
+  footer:
+    card:
+      type: energy-date-selection
+      collection_key: energy_bollette
+      disable_compare: true
+      opening_direction: right
+      vertical_opening_direction: up

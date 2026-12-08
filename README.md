@@ -52,7 +52,7 @@ Inoltre:
 
 ### HACS
 
-1. HACS → menu ⋮ → *Archivi digitali personalizzati* → aggiungi
+1. HACS → menu ⋮ → *Repository personalizzati* → aggiungi
    `https://github.com/giannisigalotti/ha-octopus-bollette`, categoria *Integrazione*.
 2. Installa **Octopus Energy Italia Bollette** e riavvia Home Assistant.
 
@@ -85,9 +85,23 @@ dati sono mensili: nella vista giornaliera il mese compare il primo giorno.
 
 ## Dashboard d'esempio
 
-[`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml) contiene una
-dashboard pronta con ultima bolletta, confronto con l'anno precedente, grafici
-mensili e l'elenco delle bollette.
+[`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml) è una dashboard
+pronta, solo con schede standard di Home Assistant. Per la luce e per il gas
+mostra:
+
+- **l'ultima bolletta**: importo, mese, consumo e link **Apri il PDF**;
+- **il confronto con l'anno precedente** sugli stessi mesi: consumo, spesa,
+  quota fissa, prezzo medio e **prezzo senza quota fissa**. Quest'ultimo è utile
+  quando i consumi cambiano molto, per esempio dopo aver installato il
+  fotovoltaico: con meno kWh la quota fissa pesa di più sul prezzo medio;
+- **il dettaglio mese per mese** e **l'elenco delle bollette** con il PDF, in
+  sezioni che si aprono con un clic;
+- **grafici a barre** con ogni mese accanto allo stesso mese dell'anno prima.
+  Seguono un selettore di periodo come quello della dashboard Energia, ma
+  separato, quindi non la influenzano.
+
+Per usarla basta sostituire il numero di account fittizio con il tuo: le
+istruzioni sono all'inizio del file.
 
 ## Link al PDF di una bolletta
 
@@ -137,6 +151,11 @@ them into monthly consumption and cost.
 - `octopus_bollette_it.get_bill_pdf` returns a temporary link to a bill PDF.
 - Re-billed months are counted once (the newest charge wins).
 - Gas is billed in standard cubic metres (Smc) and reported as m³.
+- [`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml): a ready made
+  dashboard (standard cards only) with the last bill and its PDF, the
+  comparison with last year (also without the fixed fee), month by month
+  details, every bill, and "this year vs last year" bar charts driven by an
+  Energy-style period selector.
 
 Install through HACS as a custom repository (category *Integration*) or copy
 `custom_components/octopus_bollette_it`, restart, then add the integration with
