@@ -115,6 +115,24 @@ strategy:
   overview: false              # nasconde la scheda Riepilogo
 ```
 
+### Come scheda di una dashboard che hai già
+
+Se vuoi le bollette come una scheda in mezzo alle altre, usa la strategy per
+singola scheda nell'editor di configurazione della dashboard. Titolo e icona
+della linguetta si impostano sulla scheda, non nella strategy:
+
+```yaml
+views:
+  - title: Bollette
+    icon: mdi:receipt-text
+    strategy:
+      type: custom:octopus-bollette
+      account: A-1B2C3D4E      # una scheda per account
+```
+
+Con un solo account `account` si può omettere. Con più account e senza
+`account` la scheda mostra il riepilogo. Valgono anche `names` e `accounts`.
+
 La lingua segue quella di Home Assistant (italiano o inglese). Se la dashboard
 risulta vuota o dà errore dopo un aggiornamento, ricarica la pagina senza cache.
 
@@ -191,7 +209,10 @@ them into monthly consumption and cost.
   account (plus a summary with several accounts). Create a dashboard, open the
   raw configuration editor and use
   `strategy: {type: custom:octopus-bollette}`; options `title`, `names`,
-  `accounts` and `overview` are described in the Italian section above. The
+  `accounts` and `overview` are described in the Italian section above. A
+  per-view strategy (`views: [{title, icon, strategy: {type:
+  custom:octopus-bollette, account: A-…}}]`) adds one account as a tab of a
+  dashboard you already have. The
   language follows Home Assistant's (Italian or English).
 - [`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml): a ready made
   dashboard (standard cards only) with the last bill and its PDF, the

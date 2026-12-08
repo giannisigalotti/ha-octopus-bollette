@@ -7,6 +7,8 @@
   ultima bolletta e PDF, confronto con l'anno precedente, dettaglio mensile,
   elenco delle bollette e grafici. Opzioni `title`, `names`, `accounts`,
   `overview`; lingua italiana o inglese secondo Home Assistant.
+- La stessa strategy funziona anche come singola scheda di una dashboard
+  esistente (`views: - strategy: {type: custom:octopus-bollette, account: …}`).
 - L'integrazione dipende ora da `frontend` e serve il modulo JS della strategy.
 - Il sensore dell'ultima bolletta riporta `conto`, `fornitura` e gli id delle
   statistiche.
