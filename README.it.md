@@ -50,7 +50,30 @@ Inoltre:
 
 ## Installazione
 
-### HACS
+Il modo più rapido, con qualsiasi versione, è questo pulsante: apre il
+repository nel tuo Home Assistant e propone di aggiungerlo.
+
+[![Apri il repository nel Marketplace del tuo Home Assistant.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=giannisigalotti&repository=ha-octopus-bollette&category=integration)
+
+### Marketplace (Home Assistant 2026.11 e successivi)
+
+Dalla 2026.11 HACS è integrato in Home Assistant con il nome di
+**Marketplace**.
+
+1. *Impostazioni → Marketplace*. Alla prima apertura leggi e accetta
+   l'avviso.
+2. *Aggiungi dal collegamento*, *Collegamento GitHub*
+   `https://github.com/giannisigalotti/ha-octopus-bollette`, poi *Aggiungi*. Se
+   te lo chiede, come *Tipo* scegli *Integrazione*. Per aggiungere un
+   repository serve un collegamento a GitHub: il Marketplace lo chiede la
+   prima volta.
+3. Apri **Octopus Energy Italia Bollette**, scegli *Installa* e riavvia Home
+   Assistant.
+
+Se usavi HACS prima dell'aggiornamento, il repository è già passato da solo
+nel Marketplace.
+
+### HACS (Home Assistant 2026.10 e precedenti)
 
 1. HACS → menu ⋮ → *Repository personalizzati* → aggiungi
    `https://github.com/giannisigalotti/ha-octopus-bollette`, categoria *Integrazione*.
@@ -90,7 +113,7 @@ dashboard per tutte le utenze configurate: niente da copiare e da adattare, i
 sensori e le statistiche si trovano da soli.
 
 > **Prima di tutto.** Il modulo della dashboard viene caricato solo quando
-> l'integrazione è configurata. Dopo il download da HACS: riavvia Home
+> l'integrazione è configurata. Dopo l'installazione dal Marketplace o da HACS: riavvia Home
 > Assistant, aggiungi l'integrazione (una voce per ogni login Octopus) e
 > **ricarica la pagina del browser senza cache** (Cmd+Maiusc+R sul Mac,
 > Ctrl+F5 su Windows). Senza queste tre cose la dashboard non compare tra le
