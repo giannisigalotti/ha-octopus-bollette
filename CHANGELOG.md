@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- README principale in inglese (è quello che mostrano GitHub e HACS); la
+  versione italiana è in `README.it.md`. Nessun cambiamento nel funzionamento.
+
 ## 0.3.1
 
 - Icona dell'integrazione (cartella `brand`), richiesta da HACS per l'elenco
