@@ -108,6 +108,9 @@ const STRINGS = {
       commodityAll: "Luce e gas",
       nameOf: "Nome per",
       customCard: "card tua",
+      cards: "Card tue (YAML)",
+      cardsHelp:
+        "Un nome per ogni card, e sotto la card come in \"Mostra editor di codice\". Con card: e commodity: electricity (o gas) compare solo in quella fornitura. Poi mettila al suo posto in \"Ordine dei blocchi\".",
     },
     hideOptions: {
       bill: "Ultima bolletta e PDF",
@@ -189,6 +192,9 @@ const STRINGS = {
       commodityAll: "Electricity and gas",
       nameOf: "Name for",
       customCard: "your card",
+      cards: "Your cards (YAML)",
+      cardsHelp:
+        "A name for each card, with the card below it as in \"Show code editor\". With card: and commodity: electricity (or gas) it shows only in that supply. Then place it in \"Order of the blocks\".",
     },
     hideOptions: {
       bill: "Latest bill and PDF",
@@ -769,7 +775,11 @@ const HIDE_VALUES = {
 };
 
 const isEmpty = (v) =>
-  v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+  v === undefined ||
+  v === null ||
+  v === "" ||
+  (Array.isArray(v) && v.length === 0) ||
+  (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
 
 function editorSchema(kind, L, accounts, extra = []) {
   const select = (name, options, multiple = false, reorder = false) => ({
@@ -805,6 +815,7 @@ function editorSchema(kind, L, accounts, extra = []) {
     ],
     true,
   );
+  const cards = { name: "cards", selector: { object: {} } };
 
   if (kind === "section")
     return [
@@ -816,6 +827,7 @@ function editorSchema(kind, L, accounts, extra = []) {
       ]),
       hide,
       order,
+      cards,
     ];
 
   return [
@@ -828,6 +840,7 @@ function editorSchema(kind, L, accounts, extra = []) {
     select("accounts", accountOptions, true),
     hide,
     order,
+    cards,
     ...accounts.map((a) => ({ name: `name_${a}`, selector: { text: {} } })),
   ];
 }
@@ -840,6 +853,7 @@ function editorData(kind, config, accounts) {
       commodity: c.commodity || "all",
       hide: c.hide ? [].concat(c.hide) : [],
       order: c.order ? [].concat(c.order) : [],
+      cards: c.cards,
     };
   const data = {
     title: c.title,
@@ -847,6 +861,7 @@ function editorData(kind, config, accounts) {
     accounts: c.accounts || [],
     hide: c.hide ? [].concat(c.hide) : [],
     order: c.order ? [].concat(c.order) : [],
+    cards: c.cards,
   };
   for (const a of accounts) data[`name_${a}`] = (c.names || {})[a];
   return data;
@@ -858,8 +873,17 @@ function editorConfig(kind, base, data) {
     if (isEmpty(value)) delete out[key];
     else out[key] = value;
   };
-  set("hide", data.hide);
-  set("order", data.order);
+  set("cards", data.cards);
+  // Names of the user's cards that are gone leave `order` and `hide` too.
+  const known = new Set([
+    ...HIDE_VALUES.dashboard,
+    ...Object.keys(customCards(out)),
+  ]);
+  const keep = (list) =>
+    list &&
+    [].concat(list).filter((v) => known.has(String(v).trim().toLowerCase()));
+  set("hide", keep(data.hide));
+  set("order", keep(data.order));
   if (kind === "section") {
     set("account", data.account);
     set("commodity", data.commodity === "all" ? undefined : data.commodity);
@@ -922,7 +946,11 @@ function makeEditor(kind) {
         this._schemaKey = key;
         this._form.schema = editorSchema(kind, L, accounts, extra);
         this._form.computeHelper = (field) =>
-          field.name === "order" ? L.editor.orderHelp : undefined;
+          field.name === "order"
+            ? L.editor.orderHelp
+            : field.name === "cards"
+              ? L.editor.cardsHelp
+              : undefined;
         this._form.computeLabel = (field) =>
           field.name.startsWith("name_")
             ? `${L.editor.nameOf} ${field.name.slice(5)}`

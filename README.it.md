@@ -222,16 +222,27 @@ strategy:
   mostrarla solo con la luce o solo con il gas.
 - Le card che non metti in `order` vanno in fondo alla fornitura.
 - I nomi dei blocchi Octopus (`bill`, `charts`, `gas`…) non si possono usare.
-- Vale per dashboard, scheda e sezione. Le card si scrivono in YAML
-  (*Editor di configurazione*); poi nel modulo grafico compaiono tra i blocchi
-  da ordinare e da nascondere.
+- Vale per dashboard, scheda e sezione.
+
+Le card generate dalla strategy non si modificano una per una (è quello che
+tiene la dashboard aggiornata da sola): si cambiano nella configurazione della
+strategy.
+
+- **Dashboard e sezione:** nel modulo grafico c'è il campo **Card tue (YAML)**.
+  Scrivi il contenuto di `cards:` (senza la riga `cards:`); le card compaiono
+  subito tra i blocchi da ordinare e da nascondere, e le trascini dove vuoi.
+- **Scheda singola:** Home Assistant non ha un modulo, quindi si scrive
+  nell'*Editor di configurazione* della dashboard.
+- **Senza scrivere il YAML da zero:** crea la card in una sezione qualsiasi con
+  l'editor visuale, apri *Mostra editor di codice*, copia e incolla sotto il
+  nome che hai scelto.
 
 #### Editor grafico
 
 Per una dashboard intera non serve scrivere il YAML: apri la dashboard,
 *Modifica dashboard* e compare un modulo con titolo, scheda Riepilogo, conti da
-mostrare, nomi dei conti e blocchi da nascondere. Lo stesso modulo si vede
-quando crei una nuova dashboard con questa strategy.
+mostrare, nomi dei conti, blocchi da nascondere, ordine dei blocchi e card tue.
+Lo stesso modulo si vede quando crei una nuova dashboard con questa strategy.
 
 ### Come scheda di una dashboard che hai già
 

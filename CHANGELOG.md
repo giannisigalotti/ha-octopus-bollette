@@ -6,7 +6,11 @@
   dentro una fornitura, in mezzo ai blocchi Octopus. Ognuna ha un nome da usare
   in `order` per posizionarla e in `hide` per nasconderla; con `commodity` si
   mostra solo con la luce o solo con il gas. Vale per dashboard, scheda e
-  sezione; l'editor grafico le elenca tra i blocchi da ordinare e nascondere.
+  sezione.
+- Editor grafico della dashboard e della sezione: campo *Card tue (YAML)* per
+  scrivere le card dal modulo; compaiono subito tra i blocchi da ordinare e
+  nascondere. Se una card viene tolta, il suo nome sparisce anche da ordine e
+  blocchi nascosti.
 - README: come mettere le sezioni Octopus in una dashboard tua accanto alle tue
   card, e la dashboard Energia con le voci attuali di Home Assistant
   (*Aggiungi connessione alla rete elettrica*).
