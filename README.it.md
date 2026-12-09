@@ -97,9 +97,13 @@ I dati vengono aggiornati ogni 6 ore; le bollette sono mensili.
 
 In *Impostazioni → Dashboard → Energia*:
 
-- **Rete elettrica → Aggiungi consumo**: scegli la statistica
-  *Octopus … luce consumo*; per i costi seleziona *Usa un'entità che registra i
-  costi totali* e la statistica *Octopus … luce costo*.
+- **Rete elettrica → Aggiungi connessione alla rete elettrica** (*Aggiungi
+  consumo* nelle versioni meno recenti di Home Assistant): in
+  *Energia importata dalla rete elettrica* scegli la statistica
+  *Octopus … luce consumo*; in *Monitoraggio dei costi* seleziona *Utilizza
+  un'entità che tenga traccia dei costi totali* e la statistica
+  *Octopus … luce costo*. Non usare la sezione *Consumo domestico*: serve per un
+  contatore dell'intera casa e non tiene traccia dei costi.
 - **Consumo di gas → Aggiungi fonte di gas**: *Octopus … gas consumo* e, per i
   costi, *Octopus … gas costo*.
 

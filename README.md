@@ -96,9 +96,12 @@ Data is refreshed every 6 hours; bills are monthly.
 
 In *Settings → Dashboards → Energy*:
 
-- **Electricity grid → Add consumption**: pick the statistic
-  *Octopus … luce consumo*; for costs choose *Use an entity tracking the total
-  costs* and the statistic *Octopus … luce costo*.
+- **Electricity grid → Add grid connection** (*Add consumption* in older
+  Home Assistant versions): in *Energy imported from grid* pick the
+  statistic *Octopus … luce consumo*; under *Cost tracking* choose *Use an
+  entity tracking the total costs* and the statistic *Octopus … luce costo*.
+  Don't use the *Home consumption* section: it is meant for a whole-home meter
+  and does not track costs.
 - **Gas consumption → Add gas source**: *Octopus … gas consumo* and, for
   costs, *Octopus … gas costo*.
 
