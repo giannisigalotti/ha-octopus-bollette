@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- Ogni blocco è una card a sé con editor visuale, nell'elenco *Aggiungi card*:
+  `custom:octopus-bollette-bill` (ultima bolletta), `-comparison` (confronto),
+  `-details` (mese per mese e bollette), `-chart` (grafico consumi o spesa).
+  Opzioni: conto, fornitura, tipo di grafico e selettore del periodo.
+- La dashboard, la scheda e la sezione automatiche usano queste card. Dopo
+  *Assumi il controllo* ogni blocco resta una card piccola, modificabile con
+  l'editor visuale e aggiornata dall'integrazione.
+
 ## 0.4.0
 
 - Opzione `cards` della dashboard: card tue (qualsiasi card di Home Assistant)

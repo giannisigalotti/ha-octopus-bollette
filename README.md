@@ -289,6 +289,40 @@ normal sections dashboard, add one or more *Octopus Bollette* sections
 around them, wherever you like. The Octopus parts stay automatic, the rest is
 yours. To put your own cards *inside* an Octopus block use `cards` (see above).
 
+### Single cards and «Take control»
+
+Every block is also a card of its own, with its visual editor. Find them in
+*Add card* by searching **Octopus Bollette**:
+
+| Card | What it shows |
+|---|---|
+| `custom:octopus-bollette-bill` | latest bill with the PDF link |
+| `custom:octopus-bollette-comparison` | comparison with the previous year |
+| `custom:octopus-bollette-details` | month by month details and list of bills |
+| `custom:octopus-bollette-chart` | consumption or cost chart |
+
+In the editor you pick the account, the supply (electricity or gas) and, for
+the chart, consumption or cost. In YAML:
+
+```yaml
+type: custom:octopus-bollette-chart
+account: A-1B2C3D4E        # optional with a single account
+commodity: gas             # electricity (default) or gas
+metric: cost               # chart only: consumption or cost
+period_selector: true      # chart only: follow the period selector
+```
+
+Without `period_selector` the chart shows the last 12 months. With
+`period_selector: true` it follows the selector at the bottom of the views of
+the Octopus Bollette dashboard.
+
+**To edit the dashboard piece by piece:** open it, pencil → ⋮ menu → *Take
+control*. From then on every block is a normal card: move it, remove it,
+duplicate it, change account or supply in the editor and add any other card.
+The Octopus cards keep reading their data by themselves and get the
+improvements of new versions; only blocks added in future versions don't show
+up by themselves (add them from *Add card*).
+
 The language follows Home Assistant's (Italian or English). If the dashboard is
 empty or shows an error after an update, hard-reload the page.
 

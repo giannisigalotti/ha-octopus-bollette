@@ -32,6 +32,10 @@
  * The dashboard and section strategies also have a visual editor and are
  * listed in Home Assistant's pickers ("Add dashboard", "Create section >
  * Automatic section"); the view strategy is configured in YAML only.
+ *
+ * Every block is also a card of its own (see "Cards of their own" below), and
+ * the strategies are built from those cards: after "Take control" each block
+ * stays a small card with a visual editor.
  */
 
 const DOMAIN = "octopus_bollette_it";
@@ -92,6 +96,19 @@ const STRINGS = {
       "Nessun conto Octopus trovato. Aggiungi l'integrazione \"Octopus Energy Italia Bollette\" in Impostazioni → Dispositivi e servizi.",
     chooseAccount:
       "Scegli il conto da mostrare nelle opzioni della sezione.",
+    chooseAccountCard: "Scegli il conto nelle opzioni della card.",
+    cardNames: {
+      bill: "Octopus Bollette: ultima bolletta",
+      comparison: "Octopus Bollette: confronto con l'anno prima",
+      details: "Octopus Bollette: mese per mese e bollette",
+      chart: "Octopus Bollette: grafico",
+    },
+    cardDescriptions: {
+      bill: "Importo, consumo e PDF dell'ultima bolletta di luce o gas.",
+      comparison: "Consumi, spesa e prezzi a confronto con lo stesso periodo dell'anno prima.",
+      details: "Il dettaglio mese per mese e l'elenco di tutte le bollette.",
+      chart: "Consumi o spesa mensili, a confronto con l'anno prima.",
+    },
     editor: {
       title: "Titolo della dashboard",
       overview: "Scheda Riepilogo",
@@ -111,6 +128,12 @@ const STRINGS = {
       cards: "Card tue (YAML)",
       cardsHelp:
         "Un nome per ogni card, e sotto la card come in \"Mostra editor di codice\". Con card: e commodity: electricity (o gas) compare solo in quella fornitura. Poi mettila al suo posto in \"Ordine dei blocchi\".",
+      metric: "Grafico",
+      metricConsumption: "Consumi",
+      metricCost: "Spesa",
+      period_selector: "Segue il selettore del periodo della pagina",
+      periodHelp:
+        "Solo nelle schede della dashboard Octopus Bollette, che hanno il selettore in fondo. Altrimenti il grafico mostra gli ultimi 12 mesi.",
     },
     hideOptions: {
       bill: "Ultima bolletta e PDF",
@@ -176,6 +199,19 @@ const STRINGS = {
     noAccounts:
       "No Octopus account found. Add the \"Octopus Energy Italia Bollette\" integration in Settings → Devices & services.",
     chooseAccount: "Choose the account to show in the section options.",
+    chooseAccountCard: "Choose the account in the card options.",
+    cardNames: {
+      bill: "Octopus Bollette: latest bill",
+      comparison: "Octopus Bollette: comparison with last year",
+      details: "Octopus Bollette: month by month and bills",
+      chart: "Octopus Bollette: chart",
+    },
+    cardDescriptions: {
+      bill: "Amount, consumption and PDF of the latest electricity or gas bill.",
+      comparison: "Consumption, cost and prices compared with the same period of last year.",
+      details: "Month by month details and the list of all bills.",
+      chart: "Monthly consumption or cost, compared with the previous year.",
+    },
     editor: {
       title: "Dashboard title",
       overview: "Summary view",
@@ -195,6 +231,12 @@ const STRINGS = {
       cards: "Your cards (YAML)",
       cardsHelp:
         "A name for each card, with the card below it as in \"Show code editor\". With card: and commodity: electricity (or gas) it shows only in that supply. Then place it in \"Order of the blocks\".",
+      metric: "Chart",
+      metricConsumption: "Consumption",
+      metricCost: "Cost",
+      period_selector: "Follows the page's period selector",
+      periodHelp:
+        "Only in the views of the Octopus Bollette dashboard, which have the selector at the bottom. Otherwise the chart shows the last 12 months.",
     },
     hideOptions: {
       bill: "Latest bill and PDF",
@@ -453,20 +495,22 @@ function supplySections(
   allCustom = Object.keys(custom),
 ) {
   const name = L[s.commodity];
-  const markdown = (content) => ({ type: "markdown", content });
+  // Every block is one of our cards: after "Take control" they stay small,
+  // editable with the visual editor and up to date with the integration.
+  const card = (kind, extra = {}) => ({
+    type: `custom:${CARD_TAGS[kind]}`,
+    account: s.account,
+    commodity: s.commodity,
+    ...extra,
+  });
+  const graph = (metric) =>
+    card("chart", { metric, ...(fixedYear ? {} : { period_selector: true }) });
   const blocks = {
-    bill: () => markdown(billTemplate(L, s.billId)),
-    comparison: () => markdown(comparisonTemplate(L, s.costId, s.unit)),
-    details: () => markdown(detailsTemplate(L, s.costId, s.billId, s.unit)),
-    consumption_chart: () =>
-      chart(
-        L,
-        `${L.consumptionChart} (${s.unit})`,
-        s.unit,
-        [s.consumptionStat],
-        fixedYear,
-      ),
-    cost_chart: () => chart(L, L.costChart, "€", [s.costStat], fixedYear),
+    bill: () => card("bill"),
+    comparison: () => card("comparison"),
+    details: () => card("details"),
+    consumption_chart: () => graph("consumption"),
+    cost_chart: () => graph("cost"),
   };
   const extra = Object.keys(custom);
   // A copy each time: Home Assistant must not share one object between views.
@@ -558,7 +602,7 @@ function accountView(L, account, supplies, config) {
     ),
   );
   const hasCharts = sections.some((sec) =>
-    sec.cards.some((c) => c.type === "statistics-graph"),
+    sec.cards.some((c) => c.type === `custom:${CARD_TAGS.chart}`),
   );
   const view = {
     title: friendly || account,
@@ -756,6 +800,221 @@ class OctopusBolletteSectionStrategy extends HTMLElement {
       ...(first ? { account: first[0] } : {}),
     };
   }
+}
+
+// --- Cards of their own ---------------------------------------------------------
+// Each block is also a card ("custom:octopus-bollette-bill" and so on), listed
+// in "Add card" with a visual editor. A card builds the same Home Assistant
+// card the strategy used to emit (markdown or statistics-graph) and shows it.
+//
+//   type: custom:octopus-bollette-chart
+//   account: A-1B2C3D4E      # optional with a single account
+//   commodity: electricity   # electricity | gas (default: electricity)
+//   metric: cost             # chart only: consumption | cost
+//   period_selector: true    # chart only: follow the view's period picker
+
+const CARD_TAGS = {
+  bill: "octopus-bollette-bill",
+  comparison: "octopus-bollette-comparison",
+  details: "octopus-bollette-details",
+  chart: "octopus-bollette-chart",
+};
+
+const strings = (hass) =>
+  STRINGS[((hass && hass.language) || "en").startsWith("it") ? "it" : "en"];
+
+/** The supply a card config points to, or the reason why there is none. */
+function cardSupply(supplies, config) {
+  const accounts = groupByAccount(supplies, {});
+  const wanted = config.account && String(config.account).toUpperCase();
+  const found = wanted
+    ? accounts.find(([a]) => a.toUpperCase() === wanted)
+    : accounts.length === 1
+      ? accounts[0]
+      : undefined;
+  if (!found) return { problem: accounts.length ? "chooseAccountCard" : "noAccounts" };
+  const commodity = config.commodity || "electricity";
+  const supply = found[1].find((s) => s.commodity === commodity);
+  return supply ? { supply } : { problem: "noData" };
+}
+
+/** The Home Assistant card that shows `kind` for a supply. */
+function innerCard(L, kind, s, config) {
+  const markdown = (content) => ({ type: "markdown", content });
+  if (kind === "bill") return markdown(billTemplate(L, s.billId));
+  if (kind === "comparison")
+    return markdown(comparisonTemplate(L, s.costId, s.unit));
+  if (kind === "details")
+    return markdown(detailsTemplate(L, s.costId, s.billId, s.unit));
+  const fixedYear = !config.period_selector;
+  return config.metric === "cost"
+    ? chart(L, L.costChart, "€", [s.costStat], fixedYear)
+    : chart(
+        L,
+        `${L.consumptionChart} (${s.unit})`,
+        s.unit,
+        [s.consumptionStat],
+        fixedYear,
+      );
+}
+
+function makeCard(kind) {
+  return class extends HTMLElement {
+    setConfig(config) {
+      if (!config || typeof config !== "object") throw new Error("Invalid configuration");
+      this._config = config;
+      this._update();
+    }
+
+    set hass(hass) {
+      this._hass = hass;
+      this._update();
+    }
+
+    _supplies() {
+      // `hass` changes at every state change: discover again only when the
+      // entity registry or the language does.
+      const key = this._hass.entities;
+      if (key !== this._suppliesKey) {
+        this._suppliesKey = key;
+        this._cachedSupplies = discoverSupplies(this._hass);
+      }
+      return this._cachedSupplies;
+    }
+
+    async _update() {
+      if (!this._config || !this._hass) return;
+      const L = strings(this._hass);
+      const { supply, problem } = cardSupply(this._supplies(), this._config);
+      const key = JSON.stringify([
+        this._hass.language,
+        this._config,
+        supply && [supply.billId, supply.costId, supply.unit, supply.costStat],
+        problem,
+      ]);
+      if (key !== this._key) {
+        this._key = key;
+        const config = supply
+          ? innerCard(L, kind, supply, this._config)
+          : { type: "markdown", content: L[problem] };
+        const helpers = await window.loadCardHelpers();
+        if (key !== this._key) return; // a newer config arrived meanwhile
+        const card = helpers.createCardElement(config);
+        if (this._card) this._card.replaceWith(card);
+        else this.appendChild(card);
+        this._card = card;
+      }
+      if (this._card) this._card.hass = this._hass;
+    }
+
+    getCardSize() {
+      return (this._card && this._card.getCardSize && this._card.getCardSize()) || 3;
+    }
+
+    getGridOptions() {
+      return kind === "chart"
+        ? { columns: 12, min_columns: 6, rows: "auto" }
+        : { columns: 12, min_columns: 4, rows: "auto" };
+    }
+
+    static getConfigElement() {
+      return document.createElement(`${CARD_TAGS[kind]}-editor`);
+    }
+
+    static getStubConfig(hass) {
+      const [first] = groupByAccount(discoverSupplies(hass), {});
+      return {
+        ...(first ? { account: first[0], commodity: first[1][0].commodity } : {}),
+        ...(kind === "chart" ? { metric: "cost" } : {}),
+      };
+    }
+  };
+}
+
+function cardEditorSchema(kind, L, accounts) {
+  const select = (name, options) => ({
+    name,
+    selector: { select: { options, mode: "dropdown" } },
+  });
+  return [
+    select(
+      "account",
+      accounts.map((a) => ({ value: a, label: a })),
+    ),
+    select("commodity", [
+      { value: "electricity", label: L.electricity },
+      { value: "gas", label: L.gas },
+    ]),
+    ...(kind === "chart"
+      ? [
+          select("metric", [
+            { value: "consumption", label: L.editor.metricConsumption },
+            { value: "cost", label: L.editor.metricCost },
+          ]),
+          { name: "period_selector", selector: { boolean: {} } },
+        ]
+      : []),
+  ];
+}
+
+function makeCardEditor(kind) {
+  return class extends HTMLElement {
+    setConfig(config) {
+      this._config = config || {};
+      this._render();
+    }
+
+    set hass(hass) {
+      this._hass = hass;
+      this._render();
+    }
+
+    _render() {
+      if (!this._hass || !this._config) return;
+      const L = strings(this._hass);
+      const accounts = groupByAccount(discoverSupplies(this._hass), {}).map(
+        ([a]) => a,
+      );
+      if (!this._form) {
+        this._form = document.createElement("ha-form");
+        this._form.addEventListener("value-changed", (ev) => {
+          ev.stopPropagation();
+          const out = { ...this._config, ...ev.detail.value };
+          for (const [k, v] of Object.entries(out)) if (isEmpty(v)) delete out[k];
+          if (out.period_selector === false) delete out.period_selector;
+          this._config = out;
+          this.dispatchEvent(
+            new CustomEvent("config-changed", {
+              detail: { config: out },
+              bubbles: true,
+              composed: true,
+            }),
+          );
+        });
+        this.appendChild(this._form);
+      }
+      const key = `${this._hass.language}|${accounts.join(",")}`;
+      if (key !== this._schemaKey) {
+        this._schemaKey = key;
+        this._form.schema = cardEditorSchema(kind, L, accounts);
+        this._form.computeLabel = (field) => L.editor[field.name];
+        this._form.computeHelper = (field) =>
+          field.name === "period_selector" ? L.editor.periodHelp : undefined;
+      }
+      this._form.hass = this._hass;
+      this._form.data = {
+        account:
+          this._config.account || (accounts.length === 1 ? accounts[0] : undefined),
+        commodity: this._config.commodity || "electricity",
+        ...(kind === "chart"
+          ? {
+              metric: this._config.metric || "consumption",
+              period_selector: Boolean(this._config.period_selector),
+            }
+          : {}),
+      };
+    }
+  };
 }
 
 // --- Visual editors -----------------------------------------------------------
@@ -990,6 +1249,16 @@ if (typeof window !== "undefined") {
       section: "Electricity and/or gas of one Octopus Energy Italia account, as a block.",
     },
   }[lang];
+  window.customCards = window.customCards || [];
+  const cardText = STRINGS[lang];
+  for (const [kind, tag] of Object.entries(CARD_TAGS))
+    if (!window.customCards.some((c) => c.type === tag))
+      window.customCards.push({
+        type: tag,
+        name: cardText.cardNames[kind],
+        description: cardText.cardDescriptions[kind],
+        preview: true,
+      });
   window.customStrategies = window.customStrategies || [];
   for (const strategyType of ["dashboard", "section"]) {
     if (
@@ -1026,6 +1295,11 @@ customElements.define(
   "octopus-bollette-section-editor",
   OctopusBolletteSectionEditor,
 );
+for (const [kind, tag] of Object.entries(CARD_TAGS)) {
+  if (!customElements.get(tag)) customElements.define(tag, makeCard(kind));
+  if (!customElements.get(`${tag}-editor`))
+    customElements.define(`${tag}-editor`, makeCardEditor(kind));
+}
 
 export {
   OctopusBolletteDashboardStrategy,
@@ -1036,4 +1310,7 @@ export {
   editorConfig,
   customCards,
   blockOrder,
+  cardSupply,
+  innerCard,
+  cardEditorSchema,
 };

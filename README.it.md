@@ -289,6 +289,40 @@ una dashboard normale a sezioni, aggiungi una o più sezioni *Octopus Bollette*
 dove vuoi. Le parti Octopus restano automatiche, il resto lo gestisci tu.
 Per inserire card tue *dentro* un blocco Octopus usa `cards` (vedi sopra).
 
+### Card singole e «Prendi il controllo»
+
+Ogni blocco è anche una card a sé, con il suo editor visuale. Le trovi in
+*Aggiungi card*, cercando **Octopus Bollette**:
+
+| Card | Cosa mostra |
+|---|---|
+| `custom:octopus-bollette-bill` | ultima bolletta con il link al PDF |
+| `custom:octopus-bollette-comparison` | confronto con l'anno precedente |
+| `custom:octopus-bollette-details` | mese per mese ed elenco delle bollette |
+| `custom:octopus-bollette-chart` | grafico dei consumi o della spesa |
+
+Nell'editor scegli conto, fornitura (luce o gas) e, per il grafico, consumi o
+spesa. In YAML:
+
+```yaml
+type: custom:octopus-bollette-chart
+account: A-1B2C3D4E        # facoltativo con un solo account
+commodity: gas             # electricity (predefinito) o gas
+metric: cost               # solo grafico: consumption o cost
+period_selector: true      # solo grafico: segue il selettore del periodo
+```
+
+Senza `period_selector` il grafico mostra gli ultimi 12 mesi. Con
+`period_selector: true` segue il selettore in fondo alle schede della dashboard
+Octopus Bollette.
+
+**Per modificare la dashboard pezzo per pezzo:** aprila, matita → menu ⋮ →
+*Assumi il controllo*. Da lì ogni blocco è una card normale: la sposti, la
+togli, la duplichi, cambi conto o fornitura dall'editor e aggiungi qualsiasi
+altra card. Le card Octopus continuano a leggere i dati da sole e a ricevere i
+miglioramenti delle nuove versioni; solo i blocchi aggiunti in versioni future
+non compaiono da soli (li aggiungi da *Aggiungi card*).
+
 La lingua segue quella di Home Assistant (italiano o inglese). Se la dashboard
 risulta vuota o dà errore dopo un aggiornamento, ricarica la pagina senza cache.
 
