@@ -155,6 +155,7 @@ strategy:
   hide:                        # blocchi da non mostrare (vedi sotto)
     - details
   order: [charts, bill]        # ordine dei blocchi (vedi sotto)
+  cards:                       # card tue in mezzo ai blocchi (vedi sotto)
 ```
 
 #### Nascondere dei blocchi
@@ -190,6 +191,40 @@ Con un ordine personalizzato ogni fornitura è una sola colonna con i blocchi
 uno sotto l'altro, invece delle due colonne di testo e grafici. Nell'editor
 grafico si sceglie e si trascina. Vale per dashboard, scheda e sezione; `hide`
 resta valido.
+
+#### Le tue card
+
+Con `cards` aggiungi card tue (qualsiasi card di Home Assistant, anche custom)
+dentro una fornitura, in mezzo ai blocchi Octopus. Ogni card ha un nome a tua
+scelta, che poi usi in `order` per metterla dove vuoi e in `hide` per
+nasconderla:
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+  cards:
+    risparmio_fv:                  # nome a tua scelta
+      commodity: electricity       # facoltativo: solo luce (o gas)
+      card:
+        type: statistics-graph
+        title: Risparmio fotovoltaico
+        chart_type: bar
+        period: month
+        stat_types: [change]
+        entities: [sensor.risparmio_fotovoltaico_mese]
+    nota:                          # senza commodity: in tutte le forniture
+      type: markdown
+      content: Lettura del contatore il primo del mese.
+  order: [bill, risparmio_fv, comparison]
+```
+
+- Una voce è direttamente la card, oppure `card:` più `commodity:` per
+  mostrarla solo con la luce o solo con il gas.
+- Le card che non metti in `order` vanno in fondo alla fornitura.
+- I nomi dei blocchi Octopus (`bill`, `charts`, `gas`…) non si possono usare.
+- Vale per dashboard, scheda e sezione. Le card si scrivono in YAML
+  (*Editor di configurazione*); poi nel modulo grafico compaiono tra i blocchi
+  da ordinare e da nascondere.
 
 #### Editor grafico
 
@@ -236,6 +271,12 @@ sections:
 
 Una sezione non ha il selettore del periodo, quindi i grafici mostrano sempre
 gli ultimi 12 mesi, a confronto con gli stessi mesi dell'anno prima.
+
+È anche il modo più semplice per **mescolare le bollette con le tue card**: crea
+una dashboard normale a sezioni, aggiungi una o più sezioni *Octopus Bollette*
+(*Crea una sezione → Sezione automatica*) e intorno metti le tue sezioni e card,
+dove vuoi. Le parti Octopus restano automatiche, il resto lo gestisci tu.
+Per inserire card tue *dentro* un blocco Octopus usa `cards` (vedi sopra).
 
 La lingua segue quella di Home Assistant (italiano o inglese). Se la dashboard
 risulta vuota o dà errore dopo un aggiornamento, ricarica la pagina senza cache.

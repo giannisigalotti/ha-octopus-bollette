@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Opzione `cards` della dashboard: card tue (qualsiasi card di Home Assistant)
+  dentro una fornitura, in mezzo ai blocchi Octopus. Ognuna ha un nome da usare
+  in `order` per posizionarla e in `hide` per nasconderla; con `commodity` si
+  mostra solo con la luce o solo con il gas. Vale per dashboard, scheda e
+  sezione; l'editor grafico le elenca tra i blocchi da ordinare e nascondere.
+- README: come mettere le sezioni Octopus in una dashboard tua accanto alle tue
+  card, e la dashboard Energia con le voci attuali di Home Assistant
+  (*Aggiungi connessione alla rete elettrica*).
+
 ## 0.3.2
 
 - README principale in inglese (è quello che mostrano GitHub e HACS); la

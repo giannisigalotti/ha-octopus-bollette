@@ -155,6 +155,7 @@ strategy:
   hide:                        # blocks to leave out (see below)
     - details
   order: [charts, bill]        # order of the blocks (see below)
+  cards:                       # your own cards among the blocks (see below)
 ```
 
 #### Hiding blocks
@@ -190,6 +191,39 @@ With a custom order every supply is a single column with the blocks one below
 the other, instead of the two columns of text and charts. In the visual editor
 you pick and drag. It works for dashboard, view and section; `hide` still
 applies.
+
+#### Your own cards
+
+With `cards` you add your own cards (any Home Assistant card, custom ones too)
+inside a supply, among the Octopus blocks. Every card gets a name of your
+choice, which you then use in `order` to place it and in `hide` to hide it:
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+  cards:
+    solar_savings:                 # a name of your choice
+      commodity: electricity       # optional: electricity (or gas) only
+      card:
+        type: statistics-graph
+        title: Solar savings
+        chart_type: bar
+        period: month
+        stat_types: [change]
+        entities: [sensor.solar_savings_month]
+    note:                          # without commodity: in every supply
+      type: markdown
+      content: Meter reading on the first of the month.
+  order: [bill, solar_savings, comparison]
+```
+
+- An entry is the card itself, or `card:` plus `commodity:` to show it only
+  with electricity or only with gas.
+- Cards you leave out of `order` go at the end of the supply.
+- The names of the Octopus blocks (`bill`, `charts`, `gas`…) can't be used.
+- It works for dashboard, view and section. Cards are written in YAML (*Raw
+  configuration editor*); then the visual editor lists them among the blocks
+  to order and to hide.
 
 #### Visual editor
 
@@ -236,6 +270,12 @@ sections:
 
 A section has no period selector, so the charts always show the last 12
 months, compared with the same months of the previous year.
+
+It is also the simplest way to **mix the bills with your own cards**: create a
+normal sections dashboard, add one or more *Octopus Bollette* sections
+(*Create section → Automatic section*) and put your own sections and cards
+around them, wherever you like. The Octopus parts stay automatic, the rest is
+yours. To put your own cards *inside* an Octopus block use `cards` (see above).
 
 The language follows Home Assistant's (Italian or English). If the dashboard is
 empty or shows an error after an update, hard-reload the page.

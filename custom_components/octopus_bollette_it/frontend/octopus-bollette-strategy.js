@@ -107,6 +107,7 @@ const STRINGS = {
       commodity: "Fornitura",
       commodityAll: "Luce e gas",
       nameOf: "Nome per",
+      customCard: "card tua",
     },
     hideOptions: {
       bill: "Ultima bolletta e PDF",
@@ -187,6 +188,7 @@ const STRINGS = {
       commodity: "Supply",
       commodityAll: "Electricity and gas",
       nameOf: "Name for",
+      customCard: "your card",
     },
     hideOptions: {
       bill: "Latest bill and PDF",
@@ -380,17 +382,70 @@ const DEFAULT_ORDER = [
   "cost_chart",
 ];
 
+// Names that already mean something in `order` or `hide`.
+const RESERVED = new Set([
+  ...DEFAULT_ORDER,
+  "charts",
+  "period_selector",
+  "electricity",
+  "gas",
+]);
+
+/**
+ * The user's own cards (`cards` option), by name, to place among the blocks
+ * with `order` and to switch off with `hide`. Each entry is either a card or
+ * `{ card, commodity }` to show it only with electricity or gas:
+ *
+ *   cards:
+ *     solar_savings:
+ *       commodity: electricity
+ *       card: { type: statistics-graph, ... }
+ *   order: [bill, solar_savings, comparison]
+ *
+ * Without `commodity` (the argument) every card is returned, whatever supply
+ * it is meant for. Entries without a card `type` or with a reserved name are
+ * ignored.
+ */
+function customCards(config, commodity) {
+  const raw = (config || {}).cards;
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [name, entry] of Object.entries(raw)) {
+    const key = String(name).trim().toLowerCase();
+    if (!key || RESERVED.has(key) || !entry || typeof entry !== "object") continue;
+    const wrapped = entry.card && typeof entry.card === "object";
+    const card = wrapped ? entry.card : entry;
+    if (!card.type) continue;
+    const only = wrapped && entry.commodity
+      ? String(entry.commodity).trim().toLowerCase()
+      : "all";
+    if (commodity && only !== "all" && only !== commodity) continue;
+    out[key] = card;
+  }
+  return out;
+}
+
 // `order` lists blocks in the wanted order ("charts" = both charts); the ones
-// not listed follow in the default order. Unknown names are ignored.
-function blockOrder(order) {
+// not listed follow in the default order, then the user's own cards (`extra`).
+// Unknown names are ignored.
+function blockOrder(order, extra = []) {
+  const known = [...DEFAULT_ORDER, ...extra];
   const wanted = (Array.isArray(order) ? order : order ? [order] : [])
     .map((o) => String(o).trim().toLowerCase())
     .flatMap((o) => (o === "charts" ? ["consumption_chart", "cost_chart"] : [o]))
-    .filter((o) => DEFAULT_ORDER.includes(o));
-  return [...new Set([...wanted, ...DEFAULT_ORDER])];
+    .filter((o) => known.includes(o));
+  return [...new Set([...wanted, ...known])];
 }
 
-function supplySections(L, s, hide = new Set(), fixedYear = false, order) {
+function supplySections(
+  L,
+  s,
+  hide = new Set(),
+  fixedYear = false,
+  order,
+  custom = {},
+  allCustom = Object.keys(custom),
+) {
   const name = L[s.commodity];
   const markdown = (content) => ({ type: "markdown", content });
   const blocks = {
@@ -407,13 +462,22 @@ function supplySections(L, s, hide = new Set(), fixedYear = false, order) {
       ),
     cost_chart: () => chart(L, L.costChart, "€", [s.costStat], fixedYear),
   };
+  const extra = Object.keys(custom);
+  // A copy each time: Home Assistant must not share one object between views.
+  for (const key of extra) blocks[key] = () => structuredClone(custom[key]);
   const shown = (key) =>
-    !hide.has(key) && !(key.endsWith("_chart") && hide.has("charts"));
+    !hide.has(key) &&
+    !(DEFAULT_ORDER.slice(3).includes(key) && hide.has("charts"));
   const heading = { type: "heading", heading: name, icon: icons[s.commodity] };
 
-  // Custom order: one flat block per supply, in the order asked for.
-  if (order !== undefined && blockOrder(order).join() !== DEFAULT_ORDER.join()) {
-    const cards = blockOrder(order)
+  // Custom order: one flat block per supply, in the order asked for. Whether
+  // the order is custom depends on all the user's cards, not only on the ones
+  // of this supply, so that electricity and gas get the same layout.
+  if (
+    order !== undefined &&
+    blockOrder(order, allCustom).join() !== [...DEFAULT_ORDER, ...allCustom].join()
+  ) {
+    const cards = blockOrder(order, extra)
       .filter(shown)
       .map((key) => blocks[key]());
     return cards.length ? [{ type: "grid", cards: [heading, ...cards] }] : [];
@@ -444,6 +508,12 @@ function supplySections(L, s, hide = new Set(), fixedYear = false, order) {
         ...charts,
       ],
     });
+  // The user's own cards, not placed with `order`, close the supply.
+  const extraCards = extra.filter(shown).map((key) => blocks[key]());
+  if (extraCards.length) {
+    if (sections.length) sections[sections.length - 1].cards.push(...extraCards);
+    else sections.push({ type: "grid", cards: [heading, ...extraCards] });
+  }
   return sections;
 }
 
@@ -471,7 +541,15 @@ function accountView(L, account, supplies, config) {
   const friendly = (config.names || {})[account];
   const hide = hiddenSet(config);
   const sections = supplies.flatMap((s) =>
-    supplySections(L, s, hide, false, config.order),
+    supplySections(
+      L,
+      s,
+      hide,
+      false,
+      config.order,
+      customCards(config, s.commodity),
+      Object.keys(customCards(config)),
+    ),
   );
   const hasCharts = sections.some((sec) =>
     sec.cards.some((c) => c.type === "statistics-graph"),
@@ -645,7 +723,17 @@ class OctopusBolletteSectionStrategy extends HTMLElement {
       (s) => !cfg.commodity || cfg.commodity === "all" || s.commodity === cfg.commodity,
     );
     const cards = supplies
-      .flatMap((s) => supplySections(L, s, hide, true, cfg.order))
+      .flatMap((s) =>
+        supplySections(
+          L,
+          s,
+          hide,
+          true,
+          cfg.order,
+          customCards(cfg, s.commodity),
+          Object.keys(customCards(cfg)),
+        ),
+      )
       .flatMap((section) => section.cards);
     return cards.length ? { type: "grid", cards } : note(L.noData);
   }
@@ -683,7 +771,7 @@ const HIDE_VALUES = {
 const isEmpty = (v) =>
   v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 
-function editorSchema(kind, L, accounts) {
+function editorSchema(kind, L, accounts, extra = []) {
   const select = (name, options, multiple = false, reorder = false) => ({
     name,
     selector: {
@@ -696,15 +784,25 @@ function editorSchema(kind, L, accounts) {
     },
   });
   const accountOptions = accounts.map((a) => ({ value: a, label: a }));
+  const mine = extra.map((v) => ({
+    value: v,
+    label: `${v} (${L.editor.customCard})`,
+  }));
   const order = select(
     "order",
-    DEFAULT_ORDER.map((v) => ({ value: v, label: L.hideOptions[v] })),
+    [
+      ...DEFAULT_ORDER.map((v) => ({ value: v, label: L.hideOptions[v] })),
+      ...mine,
+    ],
     true,
     true,
   );
   const hide = select(
     "hide",
-    HIDE_VALUES[kind].map((v) => ({ value: v, label: L.hideOptions[v] })),
+    [
+      ...HIDE_VALUES[kind].map((v) => ({ value: v, label: L.hideOptions[v] })),
+      ...mine,
+    ],
     true,
   );
 
@@ -817,10 +915,12 @@ function makeEditor(kind) {
         this.appendChild(this._form);
       }
       // Rebuild the schema only when it can change: `hass` updates all the time.
-      const key = `${this._hass.language}|${accounts.join(",")}`;
+      // The user's own cards are written in YAML: the form only places them.
+      const extra = Object.keys(customCards(this._config));
+      const key = `${this._hass.language}|${accounts.join(",")}|${extra.join(",")}`;
       if (key !== this._schemaKey) {
         this._schemaKey = key;
-        this._form.schema = editorSchema(kind, L, accounts);
+        this._form.schema = editorSchema(kind, L, accounts, extra);
         this._form.computeHelper = (field) =>
           field.name === "order" ? L.editor.orderHelp : undefined;
         this._form.computeLabel = (field) =>
@@ -906,4 +1006,6 @@ export {
   editorSchema,
   editorData,
   editorConfig,
+  customCards,
+  blockOrder,
 };
