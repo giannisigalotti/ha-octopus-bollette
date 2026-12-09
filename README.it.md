@@ -1,0 +1,264 @@
+# Octopus Energy Italia Bollette
+
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![Validate](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/validate.yml/badge.svg)](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/validate.yml)
+[![Tests](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/tests.yml/badge.svg)](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/tests.yml)
+
+🇬🇧 *[Read in English](https://github.com/giannisigalotti/ha-octopus-bollette/blob/main/README.md)*
+
+Integrazione per Home Assistant che legge **tutte le bollette** di luce e gas dal
+tuo account **Octopus Energy Italia**, dall'inizio del contratto, e ne ricava
+consumi e costi mensili da usare nella dashboard Energia, nei grafici e nelle
+automazioni.
+
+> Integrazione non ufficiale, non affiliata a Octopus Energy. Usa la stessa API
+> dell'area clienti, in sola lettura.
+
+## Cosa fornisce
+
+Per ogni fornitura (un dispositivo per la luce e uno per il gas di ogni account):
+
+| Sensore | Descrizione |
+|---|---|
+| Ultima bolletta | Importo (addebiti meno accrediti); negli attributi numero, date, periodo, consumo e l'elenco delle ultime bollette |
+| Consumo / Costo ultimo mese | kWh o m³ e € dell'ultimo mese fatturato, con quota energia e quota fissa |
+| Prezzo medio unitario | €/kWh o €/m³ realmente pagato nell'ultimo mese, tasse incluse |
+| Prezzo unitario senza quota fissa | Come sopra ma tolta la quota fissa mensile: il costo che dipende davvero dai consumi |
+| Prezzo senza quota fissa anno in corso / anno precedente | Lo stesso prezzo sui mesi confrontati dei due anni |
+| Quota fissa anno in corso | Somma delle quote fisse dall'inizio dell'anno |
+| Spesa / Consumo anno in corso | Dall'inizio dell'anno fino all'ultimo mese fatturato |
+| … stesso periodo anno precedente | Gli stessi mesi dell'anno prima |
+| Variazione su anno precedente | Differenza % calcolata solo sui mesi presenti in entrambi gli anni |
+| Spesa / Consumo ultimi 12 mesi | Somma degli ultimi 12 mesi fatturati |
+
+Inoltre:
+
+- **Statistiche a lungo termine** di consumo e costo mensili, importate per tutto
+  lo storico: `octopus_bollette_it:<account>_<electricity|gas>_<consumption|cost>`.
+  Le statistiche con suffisso `_previous_year` contengono gli stessi valori
+  spostati avanti di 12 mesi: in un grafico a barre mettono ogni mese accanto
+  allo stesso mese dell'anno prima.
+- **Link al PDF**: l'attributo `pdf` dell'ultima bolletta (e di ogni voce
+  dell'elenco `bollette`) è un link che apre il PDF. È firmato da Home Assistant,
+  vale 24 ore e viene rigenerato a ogni aggiornamento.
+- **Servizio `octopus_bollette_it.get_bill_pdf`**: restituisce un link temporaneo
+  al PDF di una bolletta.
+- **Rifatturazioni gestite**: se Octopus ricalcola un mese, viene tenuto solo
+  l'ultimo addebito, senza contare due volte i consumi.
+- Gas: Octopus fattura in Smc (standard metri cubi); Home Assistant non ha
+  questa unità, quindi i valori sono riportati come m³.
+
+## Installazione
+
+### HACS
+
+1. HACS → menu ⋮ → *Repository personalizzati* → aggiungi
+   `https://github.com/giannisigalotti/ha-octopus-bollette`, categoria *Integrazione*.
+2. Installa **Octopus Energy Italia Bollette** e riavvia Home Assistant.
+
+### Manuale
+
+Copia `custom_components/octopus_bollette_it` nella cartella
+`custom_components` di Home Assistant e riavvia.
+
+## Configurazione
+
+*Impostazioni → Dispositivi e servizi → Aggiungi integrazione →
+Octopus Energy Italia Bollette*, poi inserisci e-mail e password dell'area
+clienti Octopus. Per più account (per esempio casa e seconda casa con accessi
+diversi) aggiungi l'integrazione una volta per ogni accesso.
+
+I dati vengono aggiornati ogni 6 ore; le bollette sono mensili.
+
+## Dashboard Energia
+
+In *Impostazioni → Dashboard → Energia*:
+
+- **Rete elettrica → Aggiungi consumo**: scegli la statistica
+  *Octopus … luce consumo*; per i costi seleziona *Usa un'entità che registra i
+  costi totali* e la statistica *Octopus … luce costo*.
+- **Consumo di gas → Aggiungi fonte di gas**: *Octopus … gas consumo* e, per i
+  costi, *Octopus … gas costo*.
+
+Così hai grafici mensili e annuali e il confronto con il periodo precedente. I
+dati sono mensili: nella vista giornaliera il mese compare il primo giorno.
+
+## Dashboard automatica
+
+L'integrazione include una *dashboard strategy* che costruisce da sola la
+dashboard per tutte le utenze configurate: niente da copiare e da adattare, i
+sensori e le statistiche si trovano da soli.
+
+> **Prima di tutto.** Il modulo della dashboard viene caricato solo quando
+> l'integrazione è configurata. Dopo il download da HACS: riavvia Home
+> Assistant, aggiungi l'integrazione (una voce per ogni login Octopus) e
+> **ricarica la pagina del browser senza cache** (Cmd+Maiusc+R sul Mac,
+> Ctrl+F5 su Windows). Senza queste tre cose la dashboard non compare tra le
+> scelte.
+
+Poi, per creare la dashboard:
+
+1. *Impostazioni → Dashboard → Aggiungi dashboard* e scegli **Octopus Bollette**
+   in fondo all'elenco, tra le strategy della community: si apre un modulo con
+   le opzioni (titolo, conti, blocchi da nascondere…).
+
+   In alternativa, scegli *Nuova dashboard da zero*, aprila, *Modifica*
+   (matita) → menu ⋮ → *Editor di configurazione* e sostituisci il contenuto
+   con:
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+```
+
+Ogni utenza ha una scheda con, per luce e gas, ciò che è descritto sotto in
+«Dashboard d'esempio». Con più utenze compare anche una scheda *Riepilogo*.
+Le opzioni (tutte facoltative):
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+  title: Bollette              # titolo della dashboard
+  names:                       # nomi al posto dei numeri di account
+    A-1B2C3D4E: Casa
+    A-5F6A7B8C: Montagna
+  accounts:                    # mostra solo questi account
+    - A-1B2C3D4E
+  overview: false              # nasconde la scheda Riepilogo
+  hide:                        # blocchi da non mostrare (vedi sotto)
+    - details
+  order: [charts, bill]        # ordine dei blocchi (vedi sotto)
+```
+
+#### Nascondere dei blocchi
+
+`hide` accetta una lista (o un solo nome) tra questi valori, e vale sia per la
+dashboard sia per la scheda singola:
+
+| Valore | Cosa nasconde |
+|---|---|
+| `bill` | ultima bolletta con il link al PDF |
+| `comparison` | tabella del confronto con l'anno precedente |
+| `details` | dettaglio mese per mese ed elenco delle bollette |
+| `charts` | entrambi i grafici (o solo `consumption_chart` / `cost_chart`) |
+| `period_selector` | il selettore del periodo in fondo alla pagina |
+| `electricity`, `gas` | un'intera fornitura |
+
+Il selettore del periodo sparisce da solo se non resta nessun grafico.
+
+#### Ordine dei blocchi
+
+`order` stabilisce in che ordine compaiono i blocchi. Elenca quelli che vuoi in
+testa, nell'ordine voluto; gli altri seguono in fondo, nell'ordine di sempre.
+I nomi sono `bill`, `comparison`, `details`, `consumption_chart` e `cost_chart`
+(`charts` vale per entrambi i grafici). Per esempio i grafici prima di tutto:
+
+```yaml
+strategy:
+  type: custom:octopus-bollette
+  order: [charts, bill]
+```
+
+Con un ordine personalizzato ogni fornitura è una sola colonna con i blocchi
+uno sotto l'altro, invece delle due colonne di testo e grafici. Nell'editor
+grafico si sceglie e si trascina. Vale per dashboard, scheda e sezione; `hide`
+resta valido.
+
+#### Editor grafico
+
+Per una dashboard intera non serve scrivere il YAML: apri la dashboard,
+*Modifica dashboard* e compare un modulo con titolo, scheda Riepilogo, conti da
+mostrare, nomi dei conti e blocchi da nascondere. Lo stesso modulo si vede
+quando crei una nuova dashboard con questa strategy.
+
+### Come scheda di una dashboard che hai già
+
+Se vuoi le bollette come una scheda in mezzo alle altre, usa la strategy per
+singola scheda nell'editor di configurazione della dashboard (per le schede
+Home Assistant non ha un elenco di scelta: si scrive in YAML). Titolo e icona
+della linguetta si impostano sulla scheda, non nella strategy:
+
+```yaml
+views:
+  - title: Bollette
+    icon: mdi:receipt-text
+    strategy:
+      type: custom:octopus-bollette
+      account: A-1B2C3D4E      # una scheda per account
+```
+
+Con un solo account `account` si può omettere. Con più account e senza
+`account` la scheda mostra il riepilogo. Valgono anche `names`, `accounts` e
+`hide`. Per le singole schede le opzioni si scrivono in YAML.
+
+### Come sezione di una pagina tua
+
+Se vuoi un solo blocco (per esempio la luce di un conto) dentro una pagina a
+*sezioni* che hai già, usa la strategy per sezione. Si configura anche
+dall'editor grafico della sezione:
+
+```yaml
+type: sections
+sections:
+  - strategy:
+      type: custom:octopus-bollette
+      account: A-1B2C3D4E      # facoltativo con un solo account
+      commodity: electricity   # electricity, gas; senza: luce e gas
+      hide: [details]          # stessi valori di sopra, tranne period_selector
+```
+
+Una sezione non ha il selettore del periodo, quindi i grafici mostrano sempre
+gli ultimi 12 mesi, a confronto con gli stessi mesi dell'anno prima.
+
+La lingua segue quella di Home Assistant (italiano o inglese). Se la dashboard
+risulta vuota o dà errore dopo un aggiornamento, ricarica la pagina senza cache.
+
+## Dashboard d'esempio
+
+Se preferisci una dashboard da personalizzare a mano,
+[`docs/dashboard-esempio.yaml`](docs/dashboard-esempio.yaml) è una dashboard
+pronta, solo con schede standard di Home Assistant. Per la luce e per il gas
+mostra:
+
+- **l'ultima bolletta**: importo, mese, consumo e link **Apri il PDF**;
+- **il confronto con l'anno precedente** sugli stessi mesi: consumo, spesa,
+  quota fissa, prezzo medio e **prezzo senza quota fissa**. Quest'ultimo è utile
+  quando i consumi cambiano molto, per esempio dopo aver installato il
+  fotovoltaico: con meno kWh la quota fissa pesa di più sul prezzo medio;
+- **il dettaglio mese per mese** e **l'elenco delle bollette** con il PDF, in
+  sezioni che si aprono con un clic;
+- **grafici a barre** con ogni mese accanto allo stesso mese dell'anno prima.
+  Seguono un selettore di periodo come quello della dashboard Energia, ma
+  separato, quindi non la influenzano.
+
+Per usarla basta sostituire il numero di account fittizio con il tuo: le
+istruzioni sono all'inizio del file.
+
+## Link al PDF di una bolletta
+
+In una scheda Markdown:
+
+```jinja
+<a href="{{ state_attr('sensor.octopus_a_1b2c3d4e_luce_ultima_bolletta', 'pdf') }}" target="_blank">Apri il PDF</a>
+```
+
+Il link funziona per 24 ore anche senza login, quindi non va condiviso. Da
+un'automazione o da uno script si può usare il servizio:
+
+```yaml
+action: octopus_bollette_it.get_bill_pdf
+data:
+  config_entry_id: 0123456789abcdef
+  bill: KE-26-1B2C3D4E-011
+response_variable: pdf
+```
+
+`pdf.url` è un link temporaneo, valido per poco tempo.
+
+## Diagnostica
+
+La diagnostica (*menu ⋮ → Scarica diagnostica*) non contiene e-mail né password.
+
+## Licenza
+
+MIT
