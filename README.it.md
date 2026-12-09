@@ -372,6 +372,10 @@ response_variable: pdf
 
 La diagnostica (*menu ⋮ → Scarica diagnostica*) non contiene e-mail né password.
 
+## Novità
+
+Cosa è cambiato in ogni versione: [CHANGELOG](CHANGELOG.md).
+
 ## Licenza
 
 MIT

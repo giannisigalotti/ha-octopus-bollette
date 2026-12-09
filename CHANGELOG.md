@@ -2,28 +2,52 @@
 
 ## 0.5.0
 
-- Ogni blocco è una card a sé con editor visuale, nell'elenco *Aggiungi card*:
-  `custom:octopus-bollette-bill` (ultima bolletta), `-comparison` (confronto),
-  `-details` (mese per mese e bollette), `-chart` (grafico consumi o spesa).
-  Opzioni: conto, fornitura, tipo di grafico e selettore del periodo.
-- La dashboard, la scheda e la sezione automatiche usano queste card. Dopo
-  *Assumi il controllo* ogni blocco resta una card piccola, modificabile con
-  l'editor visuale e aggiornata dall'integrazione.
+Dashboard personalizzabile: i blocchi Octopus diventano card vere, da spostare,
+modificare e mescolare con le tue. Comprende anche le novità preparate per la
+0.4.0, che non è stata pubblicata.
 
-## 0.4.0
+### Novità
 
-- Opzione `cards` della dashboard: card tue (qualsiasi card di Home Assistant)
-  dentro una fornitura, in mezzo ai blocchi Octopus. Ognuna ha un nome da usare
-  in `order` per posizionarla e in `hide` per nasconderla; con `commodity` si
-  mostra solo con la luce o solo con il gas. Vale per dashboard, scheda e
-  sezione.
-- Editor grafico della dashboard e della sezione: campo *Card tue (YAML)* per
-  scrivere le card dal modulo; compaiono subito tra i blocchi da ordinare e
-  nascondere. Se una card viene tolta, il suo nome sparisce anche da ordine e
-  blocchi nascosti.
-- README: come mettere le sezioni Octopus in una dashboard tua accanto alle tue
-  card, e la dashboard Energia con le voci attuali di Home Assistant
-  (*Aggiungi connessione alla rete elettrica*).
+- **Ogni blocco è una card a sé**, con editor visuale, nell'elenco
+  *Aggiungi card* (cerca "Octopus Bollette"):
+  - `custom:octopus-bollette-bill`: ultima bolletta con il link al PDF;
+  - `custom:octopus-bollette-comparison`: confronto con l'anno precedente;
+  - `custom:octopus-bollette-details`: mese per mese ed elenco delle bollette;
+  - `custom:octopus-bollette-chart`: grafico dei consumi o della spesa.
+
+  Nell'editor si sceglie conto, fornitura (luce o gas) e, per il grafico,
+  consumi o spesa e se seguire il selettore del periodo. Si possono mettere in
+  qualsiasi dashboard, accanto a qualsiasi altra card.
+- **«Assumi il controllo» ora conviene.** La dashboard automatica è costruita
+  con queste card: dopo *Assumi il controllo* ogni blocco resta una card
+  piccola (una riga con tipo, conto e fornitura), modificabile con l'editor
+  visuale e aggiornata dall'integrazione. Prima restavano lunghi modelli
+  markdown, illeggibili e fermi alla versione del momento.
+- **Card tue dentro la dashboard automatica** (opzione `cards`), per chi vuole
+  restare in automatico: ogni card ha un nome da usare in `order` per metterla
+  tra i blocchi Octopus e in `hide` per nasconderla; con `commodity` si mostra
+  solo con la luce o solo con il gas. Vale per dashboard, scheda e sezione.
+- **Campo «Card tue (YAML)»** nell'editor grafico della dashboard e della
+  sezione: le card si scrivono dal modulo e compaiono subito tra i blocchi da
+  ordinare e da nascondere.
+
+### Documentazione
+
+- README: card singole e *Assumi il controllo*; card tue nella dashboard
+  automatica; come affiancare le sezioni Octopus alle tue card in una pagina a
+  sezioni.
+- README: dashboard Energia con le voci attuali di Home Assistant
+  (*Rete elettrica → Aggiungi connessione alla rete elettrica*, non
+  *Consumo domestico*).
+
+### Aggiornamento
+
+- Le dashboard create con la strategy si aggiornano da sole, con lo stesso
+  aspetto di prima. Dopo l'aggiornamento ricarica la pagina senza cache.
+- Le dashboard di cui avevi già preso il controllo con versioni precedenti
+  restano come sono (modelli markdown). Per avere le card nuove, ricrea la
+  dashboard con la strategy o aggiungi le card da *Aggiungi card*.
+- Nessun cambiamento ai sensori e alle statistiche.
 
 ## 0.3.2
 

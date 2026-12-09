@@ -376,6 +376,10 @@ response_variable: pdf
 The diagnostics (*⋮ menu → Download diagnostics*) contain neither e-mail nor
 password.
 
+## What's new
+
+What changed in each version (in Italian): [CHANGELOG](CHANGELOG.md).
+
 ## License
 
 MIT
