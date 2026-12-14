@@ -260,6 +260,10 @@ const macroN = (L) =>
 
 // --- Markdown templates (rendered live by Home Assistant) -------------------
 
+// PDF links in the templates point here; the card signs the real path only
+// when the link is clicked (see openPdf), so no working link sits in a state.
+const PDF_HASH = "#octopus-bollette-pdf/";
+
 function billTemplate(L, billId) {
   return `{%- set e = '${billId}' -%}
 {%- set a = states[e].attributes if states[e] is defined else {} -%}
@@ -270,9 +274,9 @@ function billTemplate(L, billId) {
 # {{ ('%.2f' | format(states(e) | float(0))) | replace('.', '${L.dec}') }} €
 {{ (a.consumo | round(0) | int) ~ ' ' ~ a.unita if a.consumo is not none else '' }} · ${L.issued} {{ as_timestamp(a.emessa) | timestamp_custom('%d/%m/%Y') }} · ${L.number} {{ a.numero }}
 
-{%- if a.pdf %}
+{%- if a.id %}
 
-<a href="{{ a.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon> ${L.openPdf}</a>
+<a href="${PDF_HASH}{{ config_entry_id(e) }}/{{ a.id }}"><ha-icon icon="mdi:file-pdf-box"></ha-icon> ${L.openPdf}</a>
 {%- endif -%}
 {%- else -%}
 ${L.noBill}
@@ -343,7 +347,7 @@ ${macroN(L)}
 | ${L.bill} | ${L.period} | ${L.consumption} | ${L.amount} | |
 |:--|:--|--:|--:|:-:|
 {% for x in b -%}
-| {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € | {% if x.pdf %}<a href="{{ x.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon></a>{% endif %} |
+| {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € | {% if x.id %}<a href="${PDF_HASH}{{ config_entry_id('${billId}') }}/{{ x.id }}"><ha-icon icon="mdi:file-pdf-box"></ha-icon></a>{% endif %} |
 {% endfor %}
 </details>`;
 }
@@ -858,8 +862,47 @@ function innerCard(L, kind, s, config) {
       );
 }
 
+/** Open the PDF behind a link of the templates, signing its path just now. */
+function onPdfClick(ev, hass) {
+  const link = ev
+    .composedPath()
+    .find((el) => el.tagName === "A" && (el.getAttribute("href") || "").startsWith(PDF_HASH));
+  if (!link || !hass) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const [entryId, billId] = link.getAttribute("href").slice(PDF_HASH.length).split("/");
+  openPdf(hass, entryId, billId);
+}
+
+async function openPdf(hass, entryId, billId) {
+  // Opened before the await, while the click still counts as a user gesture.
+  const tab = window.open("", "_blank");
+  try {
+    const { path } = await hass.callWS({
+      type: "auth/sign_path",
+      path: `/api/${DOMAIN}/pdf/${entryId}/${billId}`,
+      expires: 30,
+    });
+    const url = hass.hassUrl ? hass.hassUrl(path) : path;
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      window.location.href = url;
+    }
+  } catch (err) {
+    if (tab) tab.close();
+    console.error("Octopus Bollette: the PDF could not be opened", err);
+  }
+}
+
 function makeCard(kind) {
   return class extends HTMLElement {
+    constructor() {
+      super();
+      this.addEventListener("click", (ev) => onPdfClick(ev, this._hass), true);
+    }
+
     setConfig(config) {
       if (!config || typeof config !== "object") throw new Error("Invalid configuration");
       this._config = config;

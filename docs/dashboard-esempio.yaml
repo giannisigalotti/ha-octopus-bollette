@@ -1,7 +1,10 @@
 # Dashboard d'esempio dell'integrazione Octopus Energy Italia Bollette:
-# per luce e gas ultima bolletta con link al PDF, confronto con l'anno
-# precedente (anche senza quota fissa), dettaglio mese per mese, elenco delle
-# bollette e grafici con il selettore di periodo della dashboard Energia.
+# per luce e gas ultima bolletta, confronto con l'anno precedente (anche senza
+# quota fissa), dettaglio mese per mese, elenco delle bollette e grafici con il
+# selettore di periodo della dashboard Energia.
+# Il PDF delle bollette si apre dalle card dell'integrazione
+# (custom:octopus-bollette-bill e custom:octopus-bollette-details), che firmano
+# il link solo al momento del clic: le schede standard non possono farlo.
 #
 # Sostituisci in tutto il file:
 #   a_1b2c3d4e -> il tuo numero di account in minuscolo, con "_" al posto di "-"
@@ -39,8 +42,6 @@ views:
         <ha-icon icon="mdi:receipt-text-outline"></ha-icon> Ultima bolletta · {{ nomi[d.month-1] }} {{ d.year }}
         # {{ ('%.2f' | format(states(e) | float(0))) | replace('.', ',') }} €
         {{ (a.consumo | round(0) | int) ~ ' ' ~ a.unita if a.consumo is not none else '' }} · emessa il {{ as_timestamp(a.emessa) | timestamp_custom('%d/%m/%Y') }} · n. {{ a.numero }}
-
-        <a href="{{ a.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon> Apri il PDF</a>
         {%- else -%}
         Nessuna bolletta.
         {%- endif -%}
@@ -105,10 +106,10 @@ views:
 
         <details><summary><b>Tutte le bollette</b> ({{ b | count }})</summary>
 
-        | Bolletta | Periodo | Consumo | Importo | |
-        |:--|:--|--:|--:|:-:|
+        | Bolletta | Periodo | Consumo | Importo |
+        |:--|:--|--:|--:|
         {% for x in b -%}
-        | {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € | {% if x.pdf %}<a href="{{ x.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon></a>{% endif %} |
+        | {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € |
         {% endfor %}
         </details>
   - type: grid
@@ -160,8 +161,6 @@ views:
         <ha-icon icon="mdi:receipt-text-outline"></ha-icon> Ultima bolletta · {{ nomi[d.month-1] }} {{ d.year }}
         # {{ ('%.2f' | format(states(e) | float(0))) | replace('.', ',') }} €
         {{ (a.consumo | round(0) | int) ~ ' ' ~ a.unita if a.consumo is not none else '' }} · emessa il {{ as_timestamp(a.emessa) | timestamp_custom('%d/%m/%Y') }} · n. {{ a.numero }}
-
-        <a href="{{ a.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon> Apri il PDF</a>
         {%- else -%}
         Nessuna bolletta.
         {%- endif -%}
@@ -226,10 +225,10 @@ views:
 
         <details><summary><b>Tutte le bollette</b> ({{ b | count }})</summary>
 
-        | Bolletta | Periodo | Consumo | Importo | |
-        |:--|:--|--:|--:|:-:|
+        | Bolletta | Periodo | Consumo | Importo |
+        |:--|:--|--:|--:|
         {% for x in b -%}
-        | {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € | {% if x.pdf %}<a href="{{ x.pdf }}" target="_blank"><ha-icon icon="mdi:file-pdf-box"></ha-icon></a>{% endif %} |
+        | {{ x.numero }} | {{ as_timestamp(x.dal) | timestamp_custom('%m/%Y') if x.dal else '—' }} | {{ (n(x.consumo, 0) ~ ' ' ~ x.unita) if x.consumo is not none else '—' }} | {{ n(x.importo) }} € |
         {% endfor %}
         </details>
   - type: grid

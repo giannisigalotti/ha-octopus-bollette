@@ -38,9 +38,10 @@ Inoltre:
   Le statistiche con suffisso `_previous_year` contengono gli stessi valori
   spostati avanti di 12 mesi: in un grafico a barre mettono ogni mese accanto
   allo stesso mese dell'anno prima.
-- **Link al PDF**: l'attributo `pdf` dell'ultima bolletta (e di ogni voce
-  dell'elenco `bollette`) è un link che apre il PDF. È firmato da Home Assistant,
-  vale 24 ore e viene rigenerato a ogni aggiornamento.
+- **PDF delle bollette**: le card della bolletta e del dettaglio aprono il PDF
+  di ogni bolletta. Il link viene firmato da Home Assistant solo al momento del
+  clic e vale pochi secondi: negli attributi dei sensori c'è l'`id` della
+  bolletta, mai un link funzionante.
 - **Servizio `octopus_bollette_it.get_bill_pdf`**: restituisce un link temporaneo
   al PDF di una bolletta.
 - **Rifatturazioni gestite**: se Octopus ricalcola un mese, viene tenuto solo
@@ -333,29 +334,34 @@ Se preferisci una dashboard da personalizzare a mano,
 pronta, solo con schede standard di Home Assistant. Per la luce e per il gas
 mostra:
 
-- **l'ultima bolletta**: importo, mese, consumo e link **Apri il PDF**;
+- **l'ultima bolletta**: importo, mese e consumo;
 - **il confronto con l'anno precedente** sugli stessi mesi: consumo, spesa,
   quota fissa, prezzo medio e **prezzo senza quota fissa**. Quest'ultimo è utile
   quando i consumi cambiano molto, per esempio dopo aver installato il
   fotovoltaico: con meno kWh la quota fissa pesa di più sul prezzo medio;
-- **il dettaglio mese per mese** e **l'elenco delle bollette** con il PDF, in
-  sezioni che si aprono con un clic;
+- **il dettaglio mese per mese** e **l'elenco delle bollette**, in sezioni che
+  si aprono con un clic;
 - **grafici a barre** con ogni mese accanto allo stesso mese dell'anno prima.
   Seguono un selettore di periodo come quello della dashboard Energia, ma
   separato, quindi non la influenzano.
 
 Per usarla basta sostituire il numero di account fittizio con il tuo: le
-istruzioni sono all'inizio del file.
+istruzioni sono all'inizio del file. Le schede standard non possono aprire il
+PDF delle bollette: per quello servono le card dell'integrazione (vedi sotto).
 
-## Link al PDF di una bolletta
+## PDF di una bolletta
 
-In una scheda Markdown:
+La card `custom:octopus-bollette-bill` (ultima bolletta) e la card
+`custom:octopus-bollette-details` (elenco delle bollette) aprono il PDF:
 
-```jinja
-<a href="{{ state_attr('sensor.octopus_a_1b2c3d4e_luce_ultima_bolletta', 'pdf') }}" target="_blank">Apri il PDF</a>
+```yaml
+type: custom:octopus-bollette-bill
+account: A-1B2C3D4E
+commodity: electricity
 ```
 
-Il link funziona per 24 ore anche senza login, quindi non va condiviso. Da
+Il link viene firmato da Home Assistant al momento del clic e scade dopo pochi
+secondi, quindi nello stato delle entità non finisce nessun link funzionante. Da
 un'automazione o da uno script si può usare il servizio:
 
 ```yaml

@@ -40,9 +40,9 @@ Also:
   The statistics with the `_previous_year` suffix hold the same values moved
   forward by 12 months: in a bar chart they put every month next to the same
   month of the previous year.
-- **PDF link**: the `pdf` attribute of the last bill (and of every item of the
-  `bollette` list) is a link that opens the PDF. It is signed by Home
-  Assistant, valid for 24 hours and renewed at every update.
+- **Bill PDF**: the bill and details cards open the PDF of every bill. The
+  link is signed by Home Assistant only when you click it and works for a few
+  seconds: the sensor attributes hold the bill `id`, never a working link.
 - **`octopus_bollette_it.get_bill_pdf` action**: returns a temporary link to
   the PDF of a bill.
 - **Re-billing handled**: when Octopus recalculates a month, only the latest
@@ -333,32 +333,34 @@ If you prefer a dashboard to customise by hand,
 dashboard that uses only standard Home Assistant cards (its texts are in
 Italian). For electricity and gas it shows:
 
-- **the last bill**: amount, month, consumption and an **Apri il PDF** (open the PDF) link;
+- **the last bill**: amount, month and consumption;
 - **the comparison with the previous year** over the same months: consumption,
   cost, fixed fee, average price and **price without fixed fee**. The latter is
   useful when consumption changes a lot, for example after installing solar
   panels: with fewer kWh the fixed fee weighs more on the average price;
-- **month by month details** and **the list of bills** with their PDF, in
-  sections that open with a click;
+- **month by month details** and **the list of bills**, in sections that open
+  with a click;
 - **bar charts** with every month next to the same month of the previous year.
   They follow a period selector like the Energy dashboard's, but separate, so
   they don't affect it.
 
 To use it, replace the sample account number with yours: the instructions are
-at the top of the file.
+at the top of the file. Standard cards can't open the PDF of a bill: use the
+integration's cards for that (see below).
 
-## PDF link of a bill
+## PDF of a bill
 
-In a Markdown card:
+The `custom:octopus-bollette-bill` card (last bill) and the
+`custom:octopus-bollette-details` card (list of bills) open the PDF:
 
-```jinja
-<a href="{{ state_attr('sensor.octopus_a_1b2c3d4e_electricity_last_bill', 'pdf') }}" target="_blank">Open the PDF</a>
+```yaml
+type: custom:octopus-bollette-bill
+account: A-1B2C3D4E
+commodity: electricity
 ```
 
-The entity id depends on the language Home Assistant had when the integration
-was added: in Italian it is `sensor.octopus_a_1b2c3d4e_luce_ultima_bolletta`.
-
-The link works for 24 hours even without logging in, so don't share it. From an
+The link is signed by Home Assistant at the moment you click it and expires
+after a few seconds, so no working link ends up in the entity state. From an
 automation or a script you can use the action:
 
 ```yaml

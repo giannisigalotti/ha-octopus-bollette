@@ -25,7 +25,6 @@ from .coordinator import (
     statistic_id,
 )
 from .models import SupplyData
-from .views import signed_pdf_path
 
 PARALLEL_UPDATES = 0
 
@@ -43,7 +42,6 @@ class OctopusSensorDescription(SensorEntityDescription):
     value_fn: Callable[[SupplyData], Any]
     attrs_fn: Callable[[SupplyData], dict[str, Any]] | None = None
     unit_kind: str | None = None
-    pdf_links: bool = False
 
 
 def _cmp(key: str) -> Callable[[SupplyData], Any]:
@@ -154,7 +152,6 @@ SENSORS: tuple[OctopusSensorDescription, ...] = (
         suggested_display_precision=2,
         value_fn=_last_bill,
         attrs_fn=_last_bill_attrs,
-        pdf_links=True,
     ),
     OctopusSensorDescription(
         key="last_month_consumption",
@@ -318,7 +315,7 @@ class OctopusBillSensor(CoordinatorEntity[OctopusBillsCoordinator], SensorEntity
     """A value computed from the bills of one supply."""
 
     _attr_has_entity_name = True
-    _unrecorded_attributes = frozenset({"bollette", "mesi", "pdf"})
+    _unrecorded_attributes = frozenset({"bollette", "mesi"})
     entity_description: OctopusSensorDescription
 
     def __init__(
@@ -388,19 +385,4 @@ class OctopusBillSensor(CoordinatorEntity[OctopusBillsCoordinator], SensorEntity
         supply = self._supply
         if supply is None or self.entity_description.attrs_fn is None:
             return None
-        attrs = self.entity_description.attrs_fn(supply)
-        if self.entity_description.pdf_links:
-            self._add_pdf_links(attrs)
-        return attrs
-
-    def _add_pdf_links(self, attrs: dict[str, Any]) -> None:
-        """Add a signed link that opens the PDF, for the bill and the list."""
-        entry_id = self.coordinator.config_entry.entry_id
-
-        def link(bill_id: str | None) -> str | None:
-            return signed_pdf_path(self.hass, entry_id, bill_id) if bill_id else None
-
-        if "id" in attrs:
-            attrs["pdf"] = link(attrs["id"])
-        for item in attrs.get("bollette", []):
-            item["pdf"] = link(item.get("id"))
+        return self.entity_description.attrs_fn(supply)

@@ -16,7 +16,7 @@ from homeassistant.helpers.selector import (
 )
 import voluptuous as vol
 
-from .api import OctopusAuthError, OctopusBillsClient, OctopusConnectionError
+from .api import OctopusApiError, OctopusAuthError, OctopusBillsClient
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ class OctopusBillsConfigFlow(ConfigFlow, domain=DOMAIN):
             accounts = await client.async_get_accounts()
         except OctopusAuthError:
             return None, {"base": "invalid_auth"}
-        except OctopusConnectionError:
+        except OctopusApiError:
             return None, {"base": "cannot_connect"}
         except Exception:
             _LOGGER.exception("Unexpected error validating the credentials")

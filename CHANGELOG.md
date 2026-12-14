@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0
+
+Correzioni chieste dalla revisione per l'elenco predefinito di HACS.
+
+- **PDF delle bollette**: negli attributi dei sensori non ci sono più link
+  firmati (attributo `pdf` tolto). Le card della bolletta e del dettaglio
+  firmano il link solo al momento del clic, valido 30 secondi. Chi usava
+  l'attributo `pdf` in una propria scheda Markdown deve passare a queste card;
+  nelle automazioni resta il servizio `get_bill_pdf`.
+- **Diagnostica**: i conti sono indicati come `account_1`, `account_2`… invece
+  che con il numero di account.
+- **Login**: solo i codici d'errore di credenziali rifiutate chiedono di nuovo
+  la password; un errore temporaneo (per esempio un limite di richieste) fa
+  riprovare all'aggiornamento successivo.
+
 ## 0.5.0
 
 Dashboard personalizzabile: i blocchi Octopus diventano card vere, da spostare,

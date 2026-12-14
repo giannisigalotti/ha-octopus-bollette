@@ -216,8 +216,8 @@ class OctopusBillsCoordinator(DataUpdateCoordinator[dict[str, AccountData]]):
     def diagnostics(self) -> dict[str, Any]:
         """Summary of the coordinator data, without personal data."""
         out: dict[str, Any] = {}
-        for number, account in (self.data or {}).items():
-            out[number] = {
+        for index, account in enumerate((self.data or {}).values(), start=1):
+            out[f"account_{index}"] = {
                 "status": account.status,
                 "supplies": {
                     commodity: {

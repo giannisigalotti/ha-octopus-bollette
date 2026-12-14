@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import AsyncMock
 
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
@@ -20,6 +21,9 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
 
 from custom_components.octopus_bollette_it.api import OctopusAuthError
 from custom_components.octopus_bollette_it.const import DOMAIN
+from custom_components.octopus_bollette_it.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 
 from .conftest import ACCOUNT
 
@@ -160,20 +164,35 @@ async def test_pdf_link(
     mock_client: AsyncMock,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """The signed link in the attributes redirects to the PDF without a login."""
+    """No link sits in the state; a path signed on demand redirects to the PDF."""
     await _setup(hass, mock_config_entry)
     attrs = _state(hass, f"{ACCOUNT.lower()}_gas_last_bill").attributes
-    assert attrs["pdf"].startswith(f"/api/{DOMAIN}/pdf/")
-    assert all("authSig=" in b["pdf"] for b in attrs["bollette"])
+    assert "pdf" not in attrs
+    assert all("pdf" not in b for b in attrs["bollette"])
 
+    path = f"/api/{DOMAIN}/pdf/{mock_config_entry.entry_id}/{attrs['id']}"
+    signed = async_sign_path(hass, path, timedelta(seconds=30))
     client = await hass_client_no_auth()
-    resp = await client.get(attrs["pdf"], allow_redirects=False)
+    resp = await client.get(signed, allow_redirects=False)
     assert resp.status == 302
     assert resp.headers["Location"] == "https://example.com/bill.pdf"
 
     # Without the signature the view needs a logged in user.
-    resp = await client.get(attrs["pdf"].split("?")[0], allow_redirects=False)
+    resp = await client.get(path, allow_redirects=False)
     assert resp.status == 401
+
+
+async def test_diagnostics_without_account_numbers(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    mock_client: AsyncMock,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Diagnostics use neutral keys instead of the account numbers."""
+    await _setup(hass, mock_config_entry)
+    diag = await async_get_config_entry_diagnostics(hass, mock_config_entry)
+    assert list(diag["accounts"]) == ["account_1"]
+    assert ACCOUNT not in str(diag)
 
 
 async def test_get_bill_pdf(

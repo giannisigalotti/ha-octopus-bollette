@@ -13,6 +13,10 @@ from .const import GRAPHQL_URL, REQUEST_TIMEOUT, TOKEN_LIFETIME
 
 _LOGGER = logging.getLogger(__name__)
 
+# Login error codes that mean the e-mail or the password was refused
+# ("Invalid data."); any other failure is temporary and retried later.
+REFUSED_CREDENTIALS_CODES = frozenset({"KT-CT-1134", "KT-CT-1135", "KT-CT-1138"})
+
 LOGIN_MUTATION = """
 mutation obtainToken($email: String!, $password: String!) {
   obtainKrakenToken(input: {email: $email, password: $password}) {
@@ -201,8 +205,11 @@ class OctopusBillsClient:
         token = ((body.get("data") or {}).get("obtainKrakenToken") or {}).get("token")
         if not token:
             messages = [e.get("message") for e in body.get("errors") or []]
-            _LOGGER.debug("Login refused: %s %s", messages, self._error_codes(body))
-            raise OctopusAuthError("Login refused")
+            codes = self._error_codes(body)
+            _LOGGER.debug("Login failed: %s %s", messages, codes)
+            if REFUSED_CREDENTIALS_CODES.intersection(codes):
+                raise OctopusAuthError("Login refused")
+            raise OctopusApiError(f"Login failed: {messages or codes}")
         self._token = token
         self._token_time = datetime.now(UTC)
 

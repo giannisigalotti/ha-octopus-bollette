@@ -1,4 +1,4 @@
-"""Tests of the PDF link lookup of the API client."""
+"""Tests of the login and of the PDF link lookup of the API client."""
 
 from __future__ import annotations
 
@@ -6,9 +6,13 @@ from datetime import date
 from typing import Any
 from unittest.mock import AsyncMock
 
+import pytest
+
 from custom_components.octopus_bollette_it.api import (
     BILL_PDF_BY_DATE_QUERY,
     BILL_PDF_QUERY,
+    OctopusApiError,
+    OctopusAuthError,
     OctopusBillsClient,
 )
 
@@ -62,3 +66,24 @@ async def test_pdf_not_found() -> None:
     """No date, no fallback: None."""
     client, _ = _client({BILL_PDF_QUERY: {"data": {"account": {"bill": None}}}})
     assert await client.async_get_bill_pdf_url("A-1", "7") is None
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [
+        ("KT-CT-1135", OctopusAuthError),
+        ("KT-CT-1199", OctopusApiError),
+    ],
+)
+async def test_login_errors(code: str, error: type[Exception]) -> None:
+    """Only refused credentials ask for the password again."""
+    client = OctopusBillsClient(AsyncMock(), "user@example.com", "secret")
+    client._post = AsyncMock(
+        return_value={
+            "data": {"obtainKrakenToken": None},
+            "errors": [{"message": "x", "extensions": {"errorCode": code}}],
+        }
+    )
+    with pytest.raises(error) as info:
+        await client.async_login()
+    assert (info.type is OctopusAuthError) == (error is OctopusAuthError)

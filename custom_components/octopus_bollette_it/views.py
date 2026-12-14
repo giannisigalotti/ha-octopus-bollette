@@ -2,36 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 from http import HTTPStatus
 
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
-from homeassistant.components.http.auth import async_sign_path
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant, callback
 
 from .api import OctopusApiError
 from .const import DOMAIN
 
+# The dashboard cards sign this path (auth/sign_path) when the PDF is opened.
 PDF_URL = f"/api/{DOMAIN}/pdf/{{entry_id}}/{{bill_id}}"
-# Links are re-signed at every update (6 h), so one day leaves a wide margin.
-PDF_LINK_LIFETIME = timedelta(days=1)
-
-
-@callback
-def signed_pdf_path(hass: HomeAssistant, entry_id: str, bill_id: str) -> str:
-    """Return a signed, time limited path that opens the PDF of a bill.
-
-    The signature lets the link work where no Home Assistant token is sent,
-    e.g. in a new browser tab or in the mobile app's external browser.
-    """
-    return async_sign_path(
-        hass,
-        PDF_URL.format(entry_id=entry_id, bill_id=bill_id),
-        PDF_LINK_LIFETIME,
-        use_content_user=True,
-    )
 
 
 class OctopusBillPdfView(HomeAssistantView):
