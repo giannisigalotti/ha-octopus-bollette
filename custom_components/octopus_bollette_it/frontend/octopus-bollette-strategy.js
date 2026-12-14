@@ -261,7 +261,7 @@ const macroN = (L) =>
 // --- Markdown templates (rendered live by Home Assistant) -------------------
 
 // PDF links in the templates point here; the card signs the real path only
-// when the link is clicked (see openPdf), so no working link sits in a state.
+// when the link is used (see signPdfLink), so no working link sits in a state.
 const PDF_HASH = "#octopus-bollette-pdf/";
 
 function billTemplate(L, billId) {
@@ -862,44 +862,73 @@ function innerCard(L, kind, s, config) {
       );
 }
 
-/** Open the PDF behind a link of the templates, signing its path just now. */
-function onPdfClick(ev, hass) {
-  const link = ev
+// PDF links: the path is signed as soon as the link is touched or pressed,
+// so that the click itself opens the signed address as a normal link. The
+// companion apps then show it in their viewer, with a close button, and no
+// browser blocks it as a popup.
+const SIGNED_FOR = 20000; // ms; the signature itself lasts 30 s
+
+const pdfLink = (ev) =>
+  ev
     .composedPath()
-    .find((el) => el.tagName === "A" && (el.getAttribute("href") || "").startsWith(PDF_HASH));
-  if (!link || !hass) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  const [entryId, billId] = link.getAttribute("href").slice(PDF_HASH.length).split("/");
-  openPdf(hass, entryId, billId);
+    .find(
+      (el) =>
+        el.tagName === "A" &&
+        (el.dataset?.octopusPdf || (el.getAttribute("href") || "").startsWith(PDF_HASH)),
+    );
+
+async function signPdfLink(hass, link) {
+  const ref = link.dataset.octopusPdf || link.getAttribute("href");
+  link.dataset.octopusPdf = ref;
+  const [entryId, billId] = ref.slice(PDF_HASH.length).split("/");
+  const { path } = await hass.callWS({
+    type: "auth/sign_path",
+    path: `/api/${DOMAIN}/pdf/${entryId}/${billId}`,
+    expires: 30,
+  });
+  link.href = hass.hassUrl ? hass.hassUrl(path) : path;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link._octopusSignedAt = Date.now();
+  return link.href;
 }
 
-async function openPdf(hass, entryId, billId) {
-  // Opened before the await, while the click still counts as a user gesture.
+/** Start signing the path of a PDF link when it is touched or pressed. */
+function onPdfPointerDown(ev, hass) {
+  const link = pdfLink(ev);
+  if (link && hass) signPdfLink(hass, link).catch(() => {});
+}
+
+/** Let a freshly signed link open by itself; otherwise sign it and open it. */
+function onPdfClick(ev, hass) {
+  const link = pdfLink(ev);
+  if (!link || !hass) return;
+  if (link._octopusSignedAt && Date.now() - link._octopusSignedAt < SIGNED_FOR) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  // Not signed in time: open the tab now, while the click still counts as a
+  // user gesture, and send it to the PDF once the path is signed.
   const tab = window.open("", "_blank");
-  try {
-    const { path } = await hass.callWS({
-      type: "auth/sign_path",
-      path: `/api/${DOMAIN}/pdf/${entryId}/${billId}`,
-      expires: 30,
+  signPdfLink(hass, link)
+    .then((url) => {
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else {
+        window.location.href = url;
+      }
+    })
+    .catch((err) => {
+      if (tab) tab.close();
+      console.error("Octopus Bollette: the PDF could not be opened", err);
     });
-    const url = hass.hassUrl ? hass.hassUrl(path) : path;
-    if (tab) {
-      tab.opener = null;
-      tab.location.href = url;
-    } else {
-      window.location.href = url;
-    }
-  } catch (err) {
-    if (tab) tab.close();
-    console.error("Octopus Bollette: the PDF could not be opened", err);
-  }
 }
 
 function makeCard(kind) {
   return class extends HTMLElement {
     constructor() {
       super();
+      this.addEventListener("pointerdown", (ev) => onPdfPointerDown(ev, this._hass), true);
       this.addEventListener("click", (ev) => onPdfClick(ev, this._hass), true);
     }
 
