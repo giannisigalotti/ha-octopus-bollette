@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+- **Consumo della bolletta**: quando Octopus ricalcola il mese precedente, la
+  bolletta nuova contiene anche la riga rifatta di quel mese, e il consumo
+  della bolletta (attributo `consumo` e colonna dell'elenco) la sommava. Ora
+  conta solo il periodo della bolletta. Consumi mensili, statistiche, grafici e
+  confronti non cambiano: erano già giusti.
+
 ## 0.6.0
 
 Correzioni chieste dalla revisione per l'elenco predefinito di HACS.

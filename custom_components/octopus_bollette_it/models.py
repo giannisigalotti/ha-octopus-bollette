@@ -278,11 +278,18 @@ def parse_bill(raw: dict[str, Any]) -> Bill:
         taxes = 0.0
     credits = _cents((raw.get("totalCredits") or {}).get("grossTotal"))
 
+    # Consumption of the bill's own period: a bill may also re-bill an earlier
+    # month (its old charge is reversed by a credit), which is not counted here.
+    period_from = _date(raw.get("fromDate"))
+    first_month = period_from.replace(day=1) if period_from else None
     quantity: float | None = None
     unit: str | None = None
     for tx in _transactions(raw):
         cons = tx.get("consumption")
         if tx.get("__typename") == "BillCharge" and cons:
+            start = _date(cons.get("startDate"))
+            if first_month and start and start < first_month:
+                continue
             quantity = round((quantity or 0) + float(cons.get("quantity") or 0), 3)
             unit = cons.get("unit") or unit
 
@@ -292,7 +299,7 @@ def parse_bill(raw: dict[str, Any]) -> Bill:
         commodity=_commodity_of(raw, identifier),
         bill_type=str(raw.get("billType") or ""),
         issued=_date(raw.get("issuedDate")),
-        period_from=_date(raw.get("fromDate")),
+        period_from=period_from,
         period_to=_date(raw.get("toDate")),
         charges=charges,
         credits=credits,

@@ -30,7 +30,8 @@ def test_bills_newest_first_and_amount() -> None:
     assert last.charges == 210.0  # 100 € October + 110 € re-billed September
     assert last.credits == 100.0  # reversal of the old September charge
     assert last.amount == 110.0
-    assert last.quantity == 170.0
+    # Only October: the re-billed September is not the consumption of this bill.
+    assert last.quantity == 80.0
 
 
 def test_rebilled_month_counted_once() -> None:
