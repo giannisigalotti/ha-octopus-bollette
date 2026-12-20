@@ -1,6 +1,6 @@
 # Octopus Energy Italia Bollette
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![Validate](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/validate.yml/badge.svg)](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/validate.yml)
 [![Tests](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/tests.yml/badge.svg)](https://github.com/giannisigalotti/ha-octopus-bollette/actions/workflows/tests.yml)
 
@@ -52,7 +52,7 @@ Inoltre:
 ## Installazione
 
 Il modo più rapido, con qualsiasi versione, è questo pulsante: apre il
-repository nel tuo Home Assistant e propone di aggiungerlo.
+repository nel tuo Home Assistant.
 
 [![Apri il repository nel Marketplace del tuo Home Assistant.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=giannisigalotti&repository=ha-octopus-bollette&category=integration)
 
@@ -63,21 +63,15 @@ Dalla 2026.11 HACS è integrato in Home Assistant con il nome di
 
 1. *Impostazioni → Marketplace*. Alla prima apertura leggi e accetta
    l'avviso.
-2. *Aggiungi dal collegamento*, *Collegamento GitHub*
-   `https://github.com/giannisigalotti/ha-octopus-bollette`, poi *Aggiungi*. Se
-   te lo chiede, come *Tipo* scegli *Integrazione*. Per aggiungere un
-   repository serve un collegamento a GitHub: il Marketplace lo chiede la
-   prima volta.
-3. Apri **Octopus Energy Italia Bollette**, scegli *Installa* e riavvia Home
-   Assistant.
+2. Cerca **Octopus Energy Italia Bollette**, aprila, scegli *Installa* e
+   riavvia Home Assistant.
 
 Se usavi HACS prima dell'aggiornamento, il repository è già passato da solo
 nel Marketplace.
 
 ### HACS (Home Assistant 2026.10 e precedenti)
 
-1. HACS → menu ⋮ → *Repository personalizzati* → aggiungi
-   `https://github.com/giannisigalotti/ha-octopus-bollette`, categoria *Integrazione*.
+1. In HACS cerca **Octopus Energy Italia Bollette**.
 2. Installa **Octopus Energy Italia Bollette** e riavvia Home Assistant.
 
 ### Manuale
@@ -381,6 +375,9 @@ La diagnostica (*menu ⋮ → Scarica diagnostica*) non contiene e-mail né pass
 ## Novità
 
 Cosa è cambiato in ogni versione: [CHANGELOG](CHANGELOG.md).
+
+## Altre integrazioni
+Le altre integrazioni per Home Assistant dello stesso autore sono elencate nel [profilo GitHub](https://github.com/giannisigalotti).
 
 ## Licenza
 
