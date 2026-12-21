@@ -2,5 +2,9 @@
   "name": "Octopus Energy Italia Bollette",
   "homeassistant": "2025.11.0",
   "render_readme": true,
-  "country": ["IT"]
+  "country": [
+    "IT"
+  ],
+  "zip_release": true,
+  "filename": "octopus_bollette_it.zip"
 }
